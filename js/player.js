@@ -274,7 +274,7 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
     </div>
     <video id="nativeVideo" controls autoplay playsinline preload="auto"></video>
     <div class="clipped-embed-wrap" id="embedWrap" style="display:none;">
-      <iframe id="embedFrame" src="${embedUrl}" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe>
+      <iframe id="embedFrame" src="${embedUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe>
     </div>
   </div>
   <script>
@@ -707,7 +707,7 @@ class MovieshubPlayer {
         <div class="player-stream-wrap" id="player-stream-wrap">
           <iframe 
             id="player-stream-iframe" 
-            sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
+            
             allow="autoplay; fullscreen; encrypted-media; picture-in-picture" 
             allowfullscreen 
           ></iframe>
@@ -1690,7 +1690,7 @@ class MovieshubPlayer {
           </div>` : ""}
 
           <div class="player-stream-frame-container" id="playerStreamFrameContainer" style="flex:1;min-height:0;position:relative;width:100%;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden;">
-            <iframe id="player-stream-iframe" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" loading="eager" referrerpolicy="no-referrer-when-downgrade" style="width:100%;height:100%;border:none;display:block;"></iframe>
+            <iframe id="player-stream-iframe" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" loading="eager" referrerpolicy="no-referrer-when-downgrade" style="width:100%;height:100%;border:none;display:block;"></iframe>
 
             <!-- Watched.cx Floating Source Popover -->
             <div class="wcx-source-menu hidden" id="wcxSourceMenu">
@@ -1931,7 +1931,7 @@ class MovieshubPlayer {
         if (container) {
           let curIframe = document.getElementById("player-stream-iframe");
           if (!curIframe) {
-            container.insertAdjacentHTML("afterbegin", `<iframe id="player-stream-iframe" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" loading="eager" referrerpolicy="no-referrer-when-downgrade" style="width:100%;height:100%;border:none;display:block;"></iframe>`);
+            container.insertAdjacentHTML("afterbegin", `<iframe id="player-stream-iframe" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" loading="eager" referrerpolicy="no-referrer-when-downgrade" style="width:100%;height:100%;border:none;display:block;"></iframe>`);
             curIframe = document.getElementById("player-stream-iframe");
             this.streamIframe = curIframe;
           } else {
@@ -1941,7 +1941,7 @@ class MovieshubPlayer {
               curIframe.contentWindow.postMessage("stop", "*");
             } catch (e) {}
             curIframe.removeAttribute("srcdoc");
-            curIframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
+            if (curIframe.removeAttribute) curIframe.removeAttribute("sandbox");
             curIframe.src = "about:blank";
           }
 
@@ -1974,7 +1974,7 @@ class MovieshubPlayer {
 
           if (srv.id === "s1") {
             curIframe.removeAttribute("srcdoc");
-            curIframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
+            if (curIframe.removeAttribute) curIframe.removeAttribute("sandbox");
             curIframe.src = "about:blank";
 
             const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -2001,7 +2001,7 @@ class MovieshubPlayer {
                   ? `https://vidsrc.su/embed/tv/${resolvedTmdbId}/${season}/${episode}`
                   : `https://vidsrc.su/embed/movie/${resolvedTmdbId}`;
                 curIframe.removeAttribute("srcdoc");
-                curIframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
+                if (curIframe.removeAttribute) curIframe.removeAttribute("sandbox");
                 curIframe.src = instantStreamUrl;
                 hidePreloader();
               });
@@ -2009,8 +2009,33 @@ class MovieshubPlayer {
           }
 
           curIframe.removeAttribute("srcdoc");
-          curIframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
-          curIframe.src = srv.url;
+          if (curIframe.removeAttribute) curIframe.removeAttribute("sandbox");
+          curIframe.src = "about:blank";
+
+          const proxyUrl = `${pfx}/stream/embed/proxy?url=${encodeURIComponent(srv.url)}`;
+          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const tId = ctrl ? setTimeout(() => ctrl.abort(), 5500) : null;
+
+          fetch(proxyUrl, ctrl ? { signal: ctrl.signal } : {})
+            .then(res => {
+              if (tId) clearTimeout(tId);
+              if (!res.ok) throw new Error("Proxy HTTP " + res.status);
+              return res.text();
+            })
+            .then(cleanHtml => {
+              if (cleanHtml && cleanHtml.includes("<") && !cleanHtml.includes("Server busy") && !cleanHtml.includes("Stream timeout")) {
+                curIframe.removeAttribute("src");
+                curIframe.srcdoc = cleanHtml;
+                hidePreloader();
+              } else {
+                throw new Error("Empty or busy proxy HTML");
+              }
+            })
+            .catch(() => {
+              curIframe.removeAttribute("srcdoc");
+              curIframe.src = srv.url;
+              hidePreloader();
+            });
         }
 
         if (this.isAutoSwitchingEnabled) {
