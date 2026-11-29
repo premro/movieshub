@@ -3312,6 +3312,129 @@ module.exports = async (req, res) => {
     return res.end(html);
   }
 
+  // 7d. Universal Clean Embed Proxy (No Sandbox Needed, Strips Ads/Redirects/Sandbox-Checks + Tunes HLS Buffer)
+  if (pathname === '/stream/embed/proxy') {
+    const rawTarget = u.searchParams.get('url') || '';
+    if (!rawTarget || !rawTarget.startsWith('https://')) {
+      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      return res.end('Invalid embed URL');
+    }
+
+    const ALLOWED_EMBED_HOSTS = [
+      'vidfast.pro', 'vidlink.pro', 'vidsrc.su', '0vidads.top',
+      'vidsync.pro', 'vidnest.fun', 'player.vidmario.net', 'watch21.shop'
+    ];
+    let parsedTarget;
+    try {
+      parsedTarget = new URL(rawTarget);
+    } catch (e) {
+      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      return res.end('Malformed URL');
+    }
+    const hostAllowed = ALLOWED_EMBED_HOSTS.some(h => parsedTarget.hostname === h || parsedTarget.hostname.endsWith('.' + h));
+    if (!hostAllowed) {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      return res.end('Embed host not whitelisted');
+    }
+
+    try {
+      const { buffer, statusCode, finalUrl } = await fetchBuffer(rawTarget, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          'Referer': parsedTarget.origin + '/'
+        },
+        timeout: 4500
+      });
+      let htmlStr = buffer ? buffer.toString('utf8') : '';
+      const resolvedOrigin = new URL(finalUrl || rawTarget).origin;
+
+      if (!htmlStr || statusCode >= 400) {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+        return res.end(`<!DOCTYPE html><html><body style="margin:0;background:#000;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;"><div>Server busy — click Next Server</div></body></html>`);
+      }
+
+      // 1. Strip anti-sandbox & anti-embed checks (sand.js, plum.js, sandDetect, framebusters)
+      htmlStr = htmlStr
+        .replace(/<script[^>]*\bsrc=["'][^"']*(?:\/sand\.js|plum\.js|disable-devtool)[^"']*["'][^>]*>[\s\S]*?<\/script>/gi, '')
+        .replace(/<script[^>]*>(?:(?!<\/script>)[\s\S])*?(?:Please Disable Sandbox|Remove sandbox attributes|sandDetect|sand_guard|disable-devtool|window\.top\s*!==\s*window\.self|top\.location\s*=)[\s\S]*?<\/script>/gi, '<script>/* Sandbox & framebust checks stripped */</script>');
+
+      // 2. Strip ad popunders, redirectors, and trackers
+      htmlStr = htmlStr
+        .replace(/<script[^>]*\bsrc=["'][^"']*(?:aclib|acscdn|popunder|monetag|profiton|reliedhounder|histats|popads|popcash|watched\.cx)[^"']*["'][^>]*>[\s\S]*?<\/script>/gi, '')
+        .replace(/<script[^>]*>(?:(?!<\/script>)[\s\S])*?(?:popundersPerIP|histats\.com|aclib|acscdn|monetag|reliedhounder|watched\.cx)[\s\S]*?<\/script>/gi, '<script>/* Ad scripts stripped */</script>');
+
+      // 3. Inject <base>, anti-redirect shield, and HLS.js zero-buffer tuning
+      const shieldAndBufferHead = `<head>
+<base href="${resolvedOrigin}/">
+<link rel="dns-prefetch" href="//${parsedTarget.hostname}">
+<link rel="preconnect" href="${resolvedOrigin}" crossorigin>
+<script>
+(function() {
+  window.open = function() { return null; };
+  window.sandDetect = function() { return false; };
+  window.DisableDevtool = function() {};
+  window.adblock = false;
+  try {
+    Object.defineProperty(window, 'frameElement', { get: function() { return null; } });
+  } catch (e) {}
+  document.addEventListener('click', function(e) {
+    var a = e.target && e.target.closest ? e.target.closest('a') : null;
+    if (a && a.href && !a.href.startsWith('#') && a.target === '_blank') {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+  // Tune HLS.js for instant startup & zero mid-stream buffering
+  var origHls = window.Hls;
+  Object.defineProperty(window, 'Hls', {
+    configurable: true,
+    get: function() { return origHls; },
+    set: function(HlsClass) {
+      if (typeof HlsClass === 'function') {
+        var PatchedHls = function(config) {
+          var tuned = Object.assign({
+            enableWorker: true,
+            lowLatencyMode: false,
+            maxBufferLength: 45,
+            maxMaxBufferLength: 120,
+            backBufferLength: 30,
+            startLevel: -1,
+            abrEwmaDefaultEstimate: 2500000,
+            fragLoadingMaxRetry: 6,
+            manifestLoadingMaxRetry: 4,
+            levelLoadingMaxRetry: 4
+          }, config || {});
+          return new HlsClass(tuned);
+        };
+        PatchedHls.prototype = HlsClass.prototype;
+        Object.setPrototypeOf(PatchedHls, HlsClass);
+        origHls = PatchedHls;
+      } else {
+        origHls = HlsClass;
+      }
+    }
+  });
+})();
+</script>`;
+
+      if (/<head>/i.test(htmlStr)) {
+        htmlStr = htmlStr.replace(/<head>/i, shieldAndBufferHead);
+      } else {
+        htmlStr = shieldAndBufferHead + htmlStr;
+      }
+
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': 'frame-ancestors *;',
+        'Access-Control-Allow-Origin': '*'
+      });
+      return res.end(htmlStr);
+    } catch (err) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+      return res.end(`<!DOCTYPE html><html><body style="margin:0;background:#000;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;"><div>Stream timeout — click Next Server</div></body></html>`);
+    }
+  }
+
   // 8. Stream netmirror embed proxy (Hardened against SSRF and Reflected XSS)
   if (pathname === '/stream/netmirror/embed') {
     const tmId = u.searchParams.get('tm_id') || u.searchParams.get('id') || '';
