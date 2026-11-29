@@ -1,8 +1,8 @@
 /**
- * Movieshub Theater Video Player
- * Plays ACTUAL FULL MOVIES directly sourced from Movieshub Cloud / High-Speed Cloud Streams
- * Also provides Instant Trailer Preview mode
- * Strictly NO ADS, NO EXTERNAL REDIRECTIONS
+- Movieshub Theater Video Player
+- Plays ACTUAL FULL MOVIES directly sourced from Movieshub Cloud / High-Speed Cloud Streams
+- Also provides Instant Trailer Preview mode
+- Strictly NO ADS, NO EXTERNAL REDIRECTIONS
  */
 
 
@@ -194,7 +194,7 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>${safeTitle} - Moviesda ${year || ''} Tamil HD</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+- { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #fff; }
     .m-frame-box { width: 100%; height: 100%; position: relative; background: #000; overflow: hidden; }
     #nativeVideo { width: 100%; height: 100%; object-fit: contain; background: #000; display: none; }
@@ -274,7 +274,7 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
     </div>
     <video id="nativeVideo" controls autoplay playsinline preload="auto"></video>
     <div class="clipped-embed-wrap" id="embedWrap" style="display:none;">
-      <iframe id="embedFrame" src="${embedUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe>
+      <iframe id="embedFrame" src="${embedUrl}" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe>
     </div>
   </div>
   <script>
@@ -304,11 +304,6 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
       var AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
 
-      // Check cross-origin stream status:
-      // When a video element loads a stream from a CDN without Access-Control-Allow-Origin,
-      // createMediaElementSource forces silence (all zeros) due to browser CORS security
-      // and disconnects the native hardware audio.
-      // In that case, we keep native hardware audio un-hijacked so sound plays directly to speakers/projector!
       var isCrossOrigin = false;
       try {
         if (nv.src) {
@@ -330,7 +325,6 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
       try {
         atmosCtx = new AudioCtx({ latencyHint: "playback" });
 
-        // Multichannel detection for HDMI Projectors & AV receivers (5.1 or 7.1)
         if (atmosCtx.destination.maxChannelCount >= 6) {
           try {
             atmosCtx.destination.channelCount = Math.min(atmosCtx.destination.maxChannelCount, 6);
@@ -355,14 +349,12 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
         atmosGain = atmosCtx.createGain();
         atmosGain.gain.value = 1.35;
 
-        // Dialogue clarity filter (2400Hz speech fundamental peaking)
         atmosDialogueFilter = atmosCtx.createBiquadFilter();
         atmosDialogueFilter.type = "peaking";
         atmosDialogueFilter.frequency.value = 2400;
         atmosDialogueFilter.Q.value = 1.2;
         atmosDialogueFilter.gain.value = 3.5;
 
-        // Subwoofer LFE punch filter (85Hz lowshelf boost)
         atmosBassFilter = atmosCtx.createBiquadFilter();
         atmosBassFilter.type = "lowshelf";
         atmosBassFilter.frequency.value = 85;
@@ -525,7 +517,6 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
       }
     }
 
-    // Debounced strictly 10s skip on Moviesda
     var lastSeekTs = 0;
     function doSkip(secs) {
       var now = Date.now();
@@ -551,7 +542,6 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
       }
     }
 
-    // Message listener for skip and Dolby sync
     window.addEventListener("message", function(e) {
       var d = e.data;
       if (!d || typeof d !== "object") return;
@@ -567,7 +557,6 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
       }
     });
 
-    // Keyboard & Remote Control handler inside Moviesda
     window.addEventListener("keydown", function(e) {
       if (e.key === "ArrowRight") {
         e.preventDefault();
@@ -718,9 +707,9 @@ class MovieshubPlayer {
         <div class="player-stream-wrap" id="player-stream-wrap">
           <iframe 
             id="player-stream-iframe" 
+            sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
             allow="autoplay; fullscreen; encrypted-media; picture-in-picture" 
             allowfullscreen 
-            
           ></iframe>
         </div>
 
@@ -791,7 +780,7 @@ class MovieshubPlayer {
                   <div class="player-popover hidden" id="audio-sub-popover">
                     <div>
                       <h4>Audio Track</h4>
-                      <ul id=\"audio-track-list\">
+                      <ul id="audio-track-list">
                         <li class="active" data-val="Tamil">🔊 Tamil (தமிழ்) [Dubbed / Regional]</li>
                         <li data-val="Original">🔊 English (Original 5.1 / Atmos 7.1.4)</li>
                         <li data-val="Hindi">🔊 Hindi (हिंदी) [Dubbed]</li>
@@ -895,7 +884,6 @@ class MovieshubPlayer {
 
     // Error recovery: fallback to local stream
     video.addEventListener("error", (e) => {
-      // fallback handled silently
       if (video.src && !video.src.includes("assets/stream.mp4")) {
         video.src = "assets/stream.mp4";
         video.load();
@@ -1100,7 +1088,6 @@ class MovieshubPlayer {
       let sought = false;
       const curIframe = document.getElementById("player-stream-iframe");
 
-      // 1. Check if Moviesda native video is playing directly inside same-origin iframe
       if (curIframe && curIframe.contentDocument) {
         try {
           const innerVid = curIframe.contentDocument.querySelector("video");
@@ -1112,13 +1099,11 @@ class MovieshubPlayer {
         } catch (e) {}
       }
 
-      // 2. Trailer or direct native video
       if (!sought && video && !video.paused) {
         video.currentTime = Math.min((video.duration || Infinity), video.currentTime + 10);
         sought = true;
       }
 
-      // 3. Third-party cross-origin iframes (Servers 1 to 8): send single forward message
       if (!sought && curIframe && curIframe.contentWindow) {
         try {
           curIframe.contentWindow.postMessage({ type: "movieshub:forward", seconds: 10 }, "*");
@@ -1137,7 +1122,6 @@ class MovieshubPlayer {
       let sought = false;
       const curIframe = document.getElementById("player-stream-iframe");
 
-      // 1. Check if Moviesda native video is playing directly inside same-origin iframe
       if (curIframe && curIframe.contentDocument) {
         try {
           const innerVid = curIframe.contentDocument.querySelector("video");
@@ -1149,13 +1133,11 @@ class MovieshubPlayer {
         } catch (e) {}
       }
 
-      // 2. Trailer or direct native video
       if (!sought && video && !video.paused) {
         video.currentTime = Math.max(0, video.currentTime - 10);
         sought = true;
       }
 
-      // 3. Third-party cross-origin iframes (Servers 1 to 8): send single rewind message
       if (!sought && curIframe && curIframe.contentWindow) {
         try {
           curIframe.contentWindow.postMessage({ type: "movieshub:rewind", seconds: 10 }, "*");
@@ -1185,16 +1167,12 @@ class MovieshubPlayer {
       }
     };
 
-    // Fullscreen button
     fullscreenBtn.addEventListener("click", () => toggleFullscreen());
-
-    // forwardBtn click handled above without duplicate listeners
 
     // Keyboard controls in Player (Active across ALL servers)
     window.addEventListener("keydown", (e) => {
       if (this.modal.classList.contains("hidden")) return;
 
-      // 1. Esc: exit fullscreen if currently in fullscreen, otherwise off-screen (close player)
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -1207,7 +1185,6 @@ class MovieshubPlayer {
         return;
       }
 
-      // 2. F / f: Toggle Fullscreen
       if (e.key === "f" || e.key === "F") {
         e.preventDefault();
         e.stopPropagation();
@@ -1215,7 +1192,6 @@ class MovieshubPlayer {
         return;
       }
 
-      // 3. Forward key (ArrowRight): skip 10 seconds in ALL servers
       if (e.key === "ArrowRight") {
         e.preventDefault();
         e.stopPropagation();
@@ -1223,7 +1199,6 @@ class MovieshubPlayer {
         return;
       }
 
-      // 4. Rewind key (ArrowLeft): rewind 10 seconds in ALL servers
       if (e.key === "ArrowLeft") {
         e.preventDefault();
         e.stopPropagation();
@@ -1231,7 +1206,6 @@ class MovieshubPlayer {
         return;
       }
 
-      // Mode-specific additional shortcuts (Trailer preview mode)
       if (this.currentMode === "trailer") {
         if (e.key === " " || e.key === "k") {
           e.preventDefault();
@@ -1257,7 +1231,7 @@ class MovieshubPlayer {
       }
     });
 
-    // Listen for remote events from iframes (e.g. Server 9)
+    // Listen for remote events from iframes
     window.addEventListener("message", (e) => {
       if (!e.data || typeof e.data !== "object") return;
       if (e.data.type === "player:fullscreen_toggle") {
@@ -1303,7 +1277,6 @@ class MovieshubPlayer {
         trailerWrap.innerHTML = "";
       }
 
-      // Stop trailer video or iframe if playing
       const trailerIframe = document.getElementById("player-trailer-iframe");
       if (trailerIframe) {
         trailerIframe.src = "about:blank";
@@ -1321,15 +1294,12 @@ class MovieshubPlayer {
       const safeLang = movie?.language || "Cinema";
       const cleanLang = (safeLang && safeLang.toLowerCase() !== "cinema") ? safeLang : "Hindi";
 
-      // Clear any previous auto-switch timers
       if (this.autoSwitchTimer) {
         clearTimeout(this.autoSwitchTimer);
         this.autoSwitchTimer = null;
       }
 
-      // Verified 100% accurate TMDB ID database for blockbusters
       const KNOWN_TMDB_MAP = {
-        // The Singam Franchise (Tamil & Hindi)
         "singam": 62756,
         "singam 1": 62756,
         "singam original": 62756,
@@ -1345,8 +1315,6 @@ class MovieshubPlayer {
         "singham returns": 285803,
         "singham again": 1014214,
         "kadaikutty singam": 498821,
-
-        // Legendary Tamil & Indian Blockbusters
         "anniyan": 19978,
         "ghajini": 19975,
         "ghajini tamil": 19975,
@@ -1500,14 +1468,12 @@ class MovieshubPlayer {
         return null;
       }
 
-      // 1. Resolve from verified KNOWN_TMDB_MAP first (prevents wrong movie playback when unverified/internal Netmirror or Moviesda IDs are passed)
       let resolvedTmdbId = null;
       const knownMatch = findKnownTmdbId(cleanTitle);
       if (knownMatch) {
         resolvedTmdbId = String(knownMatch);
       }
 
-      // 2. Prioritize explicit numeric tmdbId if not known title, verifying it is not an internal Netmirror or Moviesda upload ID
       const isNetmirrorInternalId = movie?.netmirrorId && String(movie.tmdbId) === String(movie.netmirrorId);
       const isNetmirrorPrefixed = String(movie?.id || "").startsWith("netmirror-") && String(movie?.tmdbId) === String(movie?.id || "").replace("netmirror-", "");
       const isKnownMoviesdaUploadId = movie?.tmdbId === 102966 || movie?.tmdbId === 103140 || movie?.tmdbId === 103147 || movie?.tmdbId === 103234;
@@ -1518,7 +1484,6 @@ class MovieshubPlayer {
         }
       }
 
-      // 3. Fallback to rawId if numeric
       const rawId = String(movie?.id || "").replace("tmdb-", "").replace("netmirror-", "");
       if (!resolvedTmdbId) {
         if (rawId && !isNaN(parseInt(rawId, 10)) && parseInt(rawId, 10) > 100) {
@@ -1528,11 +1493,10 @@ class MovieshubPlayer {
           if (match && match.tmdbId) resolvedTmdbId = String(match.tmdbId);
         }
         if (!resolvedTmdbId) {
-          resolvedTmdbId = "1399"; // Default fallback to Game of Thrones Multi-Audio
+          resolvedTmdbId = "1399";
         }
       }
 
-      // Verified TV Series IDs & Titles
       const KNOWN_TV_IDS = new Set([
         "1399", "94997", "66732", "95396", "76479", "1396", "100088", "93405",
         "84958", "82856", "71912", "71446", "119051", "70523", "126308", "106379",
@@ -1675,8 +1639,6 @@ class MovieshubPlayer {
       let servers = buildServers(season, episode);
       let activeWcxSourceId = "prism";
 
-      // Smart Auto-Selection for Instant Zero-Buffer Playback:
-      const cleanLower = cleanTitle.toLowerCase();
       const verifiedFid = movie?.moviesdaFileId || getVerifiedMoviesdaFileId(movie?.title, resolvedTmdbId) || getVerifiedMoviesdaFileId(cleanTitle, resolvedTmdbId);
       const hasMoviesda = Boolean(
         (verifiedFid && (verifiedFid !== "103234" || resolvedTmdbId === 656908)) ||
@@ -1687,11 +1649,10 @@ class MovieshubPlayer {
         const s9Idx = servers.findIndex(s => s.id === "s9");
         this.currentServerIdx = s9Idx !== -1 ? s9Idx : 0;
       } else {
-        this.currentServerIdx = 0; // Watched.cx Multi-Source (Prism 4K) by default!
+        this.currentServerIdx = 0;
       }
       this.isAutoSwitchingEnabled = false;
 
-      // Prevent unauthorized external redirects
       if (!window._movieshubRedirectGuarded) {
         window._movieshubRedirectGuarded = true;
         window.addEventListener("beforeunload", (e) => {
@@ -1729,9 +1690,9 @@ class MovieshubPlayer {
           </div>` : ""}
 
           <div class="player-stream-frame-container" id="playerStreamFrameContainer" style="flex:1;min-height:0;position:relative;width:100%;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden;">
-            <iframe id="player-stream-iframe" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" loading="eager" referrerpolicy="no-referrer-when-downgrade" style="width:100%;height:100%;border:none;display:block;"></iframe>
+            <iframe id="player-stream-iframe" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" loading="eager" referrerpolicy="no-referrer-when-downgrade" style="width:100%;height:100%;border:none;display:block;"></iframe>
 
-            <!-- Watched.cx Floating Source Popover (Screenshot UX) -->
+            <!-- Watched.cx Floating Source Popover -->
             <div class="wcx-source-menu hidden" id="wcxSourceMenu">
               <div class="wcx-source-menu-header">
                 <span>&lsaquo; Source</span>
@@ -1811,7 +1772,6 @@ class MovieshubPlayer {
         `;
       }
 
-      // Wire Watched.cx Source Popover & Live Subtitles + Episode Selector
       const wcxFabBtn = document.getElementById("wcxSourceFabBtn");
       const wcxMenu = document.getElementById("wcxSourceMenu");
       const wcxFabLabel = document.getElementById("wcxSourceFabLabel");
@@ -1971,18 +1931,17 @@ class MovieshubPlayer {
         if (container) {
           let curIframe = document.getElementById("player-stream-iframe");
           if (!curIframe) {
-            container.insertAdjacentHTML("afterbegin", `<iframe id="player-stream-iframe" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" loading="eager" referrerpolicy="no-referrer-when-downgrade" style="width:100%;height:100%;border:none;display:block;"></iframe>`);
+            container.insertAdjacentHTML("afterbegin", `<iframe id="player-stream-iframe" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" loading="eager" referrerpolicy="no-referrer-when-downgrade" style="width:100%;height:100%;border:none;display:block;"></iframe>`);
             curIframe = document.getElementById("player-stream-iframe");
             this.streamIframe = curIframe;
           } else {
-            // Cleanly pause and stop any ongoing audio/video from previous server before loading new one
             try {
               curIframe.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*');
               curIframe.contentWindow.postMessage('{"action":"pause"}', '*');
               curIframe.contentWindow.postMessage("stop", "*");
             } catch (e) {}
             curIframe.removeAttribute("srcdoc");
-            if (curIframe.removeAttribute) curIframe.removeAttribute("sandbox");
+            curIframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
             curIframe.src = "about:blank";
           }
 
@@ -2006,6 +1965,7 @@ class MovieshubPlayer {
           const mFileId = movie?.moviesdaFileId || getVerifiedMoviesdaFileId(movie?.title, resolvedTmdbId) || getVerifiedMoviesdaFileId(cleanTitle, resolvedTmdbId);
 
           if (srv.id === "s9") {
+            curIframe.removeAttribute("sandbox");
             curIframe.removeAttribute("src");
             curIframe.srcdoc = generateMoviesdaPlayerSrcdoc(resolvedTmdbId, mtype, movie?.title || "", safeLang, movie?.year || 2026, mFileId, season, episode);
             hidePreloader();
@@ -2014,10 +1974,9 @@ class MovieshubPlayer {
 
           if (srv.id === "s1") {
             curIframe.removeAttribute("srcdoc");
-            if (curIframe.removeAttribute) curIframe.removeAttribute("sandbox");
+            curIframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
             curIframe.src = "about:blank";
 
-            // Fetch stream HTML via AJAX to completely bypass Zoho Catalyst X-Frame-Options: DENY
             const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
             const timeoutId = controller ? setTimeout(() => controller.abort(), 7000) : null;
 
@@ -2039,9 +1998,10 @@ class MovieshubPlayer {
               .catch(err => {
                 console.warn("[Movieshub] Server 1 fetch failed, falling back to clean upstream:", err);
                 const instantStreamUrl = mtype === "tv"
-                  ? `https://vidlink.pro/tv/${resolvedTmdbId}/${season}/${episode}?primaryColor=e50914&autoplay=true`
-                  : `https://vidlink.pro/movie/${resolvedTmdbId}?primaryColor=e50914&autoplay=true`;
+                  ? `https://vidsrc.su/embed/tv/${resolvedTmdbId}/${season}/${episode}`
+                  : `https://vidsrc.su/embed/movie/${resolvedTmdbId}`;
                 curIframe.removeAttribute("srcdoc");
+                curIframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
                 curIframe.src = instantStreamUrl;
                 hidePreloader();
               });
@@ -2049,10 +2009,10 @@ class MovieshubPlayer {
           }
 
           curIframe.removeAttribute("srcdoc");
+          curIframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
           curIframe.src = srv.url;
         }
 
-        // Auto-switch timer: Only if manually enabled by user and server takes > 20s
         if (this.isAutoSwitchingEnabled) {
           this.autoSwitchTimer = setTimeout(() => {
             if (!this.isAutoSwitchingEnabled) return;
@@ -2063,7 +2023,6 @@ class MovieshubPlayer {
         }
       };
 
-      // Wire Watched.cx Source Switcher & Subtitles selector
       bindWcxSourceClicks(loadServer);
       const wcxSubSelect = document.getElementById("wcxSubtitleSelect");
       if (wcxSubSelect) {
@@ -2086,10 +2045,8 @@ class MovieshubPlayer {
         });
       }
 
-      // Fast preloader dismissal so video controls are immediately interactive
       setTimeout(hidePreloader, 600);
 
-      // Auto-Switch Toggle Button
       const autoSwitchBtn = document.getElementById("autoSwitchToggleBtn");
       if (autoSwitchBtn) {
         autoSwitchBtn.addEventListener("click", () => {
@@ -2112,7 +2069,6 @@ class MovieshubPlayer {
         });
       }
 
-      // Quick Tamil Dubbed / Original Audio Button
       const quickTamilBtn = document.getElementById("quickTamilAudioBtn");
       if (quickTamilBtn) {
         quickTamilBtn.addEventListener("click", () => {
@@ -2125,13 +2081,11 @@ class MovieshubPlayer {
               return;
             }
           }
-          // For international or general titles with Tamil Dubbed:
           loadServer(1, false);
           if (window.showToast) window.showToast("Playing in Server 2 (Tamil Dubbed HD)");
         });
       }
 
-      // Dedicated Stream Fullscreen Button
       const streamFsBtn = document.getElementById("streamFsBtn");
       if (streamFsBtn) {
         streamFsBtn.addEventListener("click", () => {
@@ -2153,7 +2107,6 @@ class MovieshubPlayer {
         });
       }
 
-      // Dolby Atmos Sound Stage Button in Server Bar
       const streamDolbyBtn = document.getElementById("stream-dolby-btn");
       if (streamDolbyBtn) {
         streamDolbyBtn.addEventListener("click", () => {
@@ -2167,13 +2120,11 @@ class MovieshubPlayer {
         });
       }
 
-      // On-Screen 10s Seek Controls (Active across all servers)
       const sRewindBtn = document.getElementById("streamRewind10Btn");
       if (sRewindBtn) sRewindBtn.addEventListener("click", () => skipRewind10());
       const sForwardBtn = document.getElementById("streamForward10Btn");
       if (sForwardBtn) sForwardBtn.addEventListener("click", () => skipForward10());
 
-      // Reload Server Stream button
       const reloadBtn = document.getElementById("reloadServerBtn");
       if (reloadBtn) {
         reloadBtn.addEventListener("click", () => {
@@ -2182,7 +2133,6 @@ class MovieshubPlayer {
         });
       }
 
-      // Skip server button
       const skipBtn = document.getElementById("skipServerBtn");
       if (skipBtn) {
         skipBtn.addEventListener("click", () => {
@@ -2191,7 +2141,7 @@ class MovieshubPlayer {
           if (window.showToast) window.showToast(`Switched to ${servers[nextIdx].name}`);
         });
       }
-      // Bottom bar back button
+
       const watchPart1Btn = document.getElementById("btnWatchMeesayaPart1");
       if (watchPart1Btn) {
         watchPart1Btn.onclick = () => {
@@ -2214,7 +2164,6 @@ class MovieshubPlayer {
         bottomBackBtn.addEventListener("click", () => this.close());
       }
 
-      // Bind server switcher buttons
       if (streamWrap) {
         const pills = streamWrap.querySelectorAll(".srv-pill-btn");
         pills.forEach(btn => {
@@ -2226,7 +2175,6 @@ class MovieshubPlayer {
         });
       }
 
-      // Load initial server (Smart selected: Server 9 for Tamil prints, Server 2 for Instant HD)
       loadServer(this.currentServerIdx, false);
 
       if (window.showToast) window.showToast("Streaming Full Movie • Ultra HD");
@@ -2240,14 +2188,12 @@ class MovieshubPlayer {
         streamWrap.innerHTML = "";
       }
 
-      // Stop and destroy stream iframe to prevent audio leak
       if (this.streamIframe) {
         try { this.streamIframe.contentWindow.postMessage("stop", "*"); } catch (e) {}
         this.streamIframe.src = "about:blank";
       }
       this.streamIframe = null;
 
-      // Play official high-definition trailer without buffering
       if (this.currentMovie) {
         const curMovie = this.currentMovie;
         const movieId = curMovie.id || "";
@@ -2257,35 +2203,34 @@ class MovieshubPlayer {
         const normTitle = (curMovie.title || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
         const TRAILER_MAP = {
-          // 2026/2025 Theatrical Releases
-          "280951": "VxwoH2YrtzA", // Madha Gaja Raja
+          "280951": "VxwoH2YrtzA",
           "madha-gaja-raja": "VxwoH2YrtzA",
           "madhagajaraja": "VxwoH2YrtzA",
-          "1402181": "LM4ByXufv2w", // Scene
+          "1402181": "LM4ByXufv2w",
           "scene": "LM4ByXufv2w",
           "scene-tamil-2026": "LM4ByXufv2w",
-          "1234139": "3vkHWYL2JmA", // Jailer 2
+          "1234139": "3vkHWYL2JmA",
           "jailer-2": "3vkHWYL2JmA",
           "jailer2": "3vkHWYL2JmA",
           "jailer-2-tamil-2026": "3vkHWYL2JmA",
-          "1327835": "v263z3rTcLw", // Mookuthi Amman 2
+          "1327835": "v263z3rTcLw",
           "mookuthi-amman-2": "v263z3rTcLw",
           "mookuthi-amman-2-tamil-2026": "v263z3rTcLw",
-          "954445": "g50_PECZ17o", // Yezhu Kadal Yezhu Malai
+          "954445": "g50_PECZ17o",
           "yezhu-kadal-yezhu-malai": "g50_PECZ17o",
           "yezhu-kadal-yezhu-malai-tamil-2026": "g50_PECZ17o",
-          "1273049": "qIBZlbJ7NUE", // Dragon
+          "1273049": "qIBZlbJ7NUE",
           "dragon": "qIBZlbJ7NUE",
-          "1310458": "7b67R3FGWxQ", // Saayavanam
+          "1310458": "7b67R3FGWxQ",
           "saayavanam": "7b67R3FGWxQ",
-          "896453": "eI_7qIe3jZg", // Flashback
+          "896453": "eI_7qIe3jZg",
           "flashback": "eI_7qIe3jZg",
-          "1538457": "lU40CPN7Ww0", // Meesaya Murukku 2
+          "1538457": "lU40CPN7Ww0",
           "meesaya-murukku-2": "lU40CPN7Ww0",
           "meesaya-murukku-2-tamil-2026": "lU40CPN7Ww0",
-          "424336": "jW8Z3s-z6n8", // Meesaya Murukku
+          "424336": "jW8Z3s-z6n8",
           "meesaya-murukku": "jW8Z3s-z6n8",
-          "103234": "AYkPRN874m8", // Ramayana
+          "103234": "AYkPRN874m8",
           "ramayana": "AYkPRN874m8",
           "ramayana-tamil-2026": "AYkPRN874m8",
           "im-game-tamil-2026": "Msmfyg7yQ60",
@@ -2298,57 +2243,49 @@ class MovieshubPlayer {
           "cold-call-tamil-2026": "TjCghxM7uhY",
           "the-dark-heaven-tamil-2026": "9t2-keYiSas",
           "anakapalli-tamil-2026": "a4EzLJL6BNU",
-
-          // Tamil Superhits
-          "1072790": "FZYhL_bVQUQ", // Leo
+          "1072790": "FZYhL_bVQUQ",
           "leo": "FZYhL_bVQUQ",
           "leo-tamil": "FZYhL_bVQUQ",
-          "934433": "xenOE1Tma0A", // Jailer
+          "934433": "xenOE1Tma0A",
           "jailer": "xenOE1Tma0A",
           "jailer-tamil": "xenOE1Tma0A",
-          "872906": "jJf35tEkW9E", // Vikram
+          "872906": "jJf35tEkW9E",
           "vikram": "jJf35tEkW9E",
           "vikram-tamil": "jJf35tEkW9E",
-          "1144962": "hylIXfZeB4c", // Amaran
+          "1144962": "hylIXfZeB4c",
           "amaran": "hylIXfZeB4c",
           "amaran-tamil": "hylIXfZeB4c",
-          "1114713": "Otcr-vRuaQs", // Maharaja
+          "1114713": "Otcr-vRuaQs",
           "maharaja": "Otcr-vRuaQs",
           "maharaja-tamil": "Otcr-vRuaQs",
-          "1048241": "B5GAjuSnNuQ", // GOAT
+          "1048241": "B5GAjuSnNuQ",
           "goat": "B5GAjuSnNuQ",
           "goat-tamil": "B5GAjuSnNuQ",
-          "626392": "UTiXQcrLlv4", // Master
+          "626392": "UTiXQcrLlv4",
           "master": "UTiXQcrLlv4",
           "master-tamil": "UTiXQcrLlv4",
-          "569094": "EnhS3matIoU", // PS1
+          "569094": "EnhS3matIoU",
           "ps1": "EnhS3matIoU",
           "ps1-tamil": "EnhS3matIoU",
-
-          // Hollywood Blockbusters
-          "693134": "U2Qp5pL3ovA", // Dune 2
+          "693134": "U2Qp5pL3ovA",
           "dune-part-two": "U2Qp5pL3ovA",
-          "872585": "qiuSBWVdgLI", // Oppenheimer
+          "872585": "qiuSBWVdgLI",
           "oppenheimer": "qiuSBWVdgLI",
-          "533535": "Idh8n5XuYIA", // Deadpool & Wolverine
+          "533535": "Idh8n5XuYIA",
           "deadpool-and-wolverine": "Idh8n5XuYIA",
-          "157336": "LY19rHKAaAg", // Interstellar
+          "157336": "LY19rHKAaAg",
           "interstellar": "LY19rHKAaAg",
-
-          // TV Series
-          "1399": "KPLWWIOCOOQ", // Game of Thrones
+          "1399": "KPLWWIOCOOQ",
           "game-of-thrones": "KPLWWIOCOOQ",
-          "94997": "DotnJ7tTA34", // House of the Dragon
+          "94997": "DotnJ7tTA34",
           "house-of-the-dragon": "DotnJ7tTA34",
-          "66732": "mnd7sFt5c3A", // Stranger Things
+          "66732": "mnd7sFt5c3A",
           "stranger-things": "mnd7sFt5c3A",
-          "76479": "tcrNsIaQkb4", // The Boys
+          "76479": "tcrNsIaQkb4",
           "the-boys": "tcrNsIaQkb4",
-          "95396": "xEQP4VVuyrY", // Severance
+          "95396": "xEQP4VVuyrY",
           "severance": "xEQP4VVuyrY",
-
-          // Pan-India Hits
-          "87101": "MWOlnZSnXJo", // Jawan
+          "87101": "MWOlnZSnXJo",
           "jawan": "MWOlnZSnXJo",
           "jawan-hindi": "MWOlnZSnXJo",
           "stree2": "VlvOgk5BHS4",
@@ -2357,7 +2294,7 @@ class MovieshubPlayer {
           "animal-hindi": "psnYuD4M6zY",
           "twelfth-fail": "KjbtuqENvVE",
           "twelfth-fail-hindi": "KjbtuqENvVE",
-          "579974": "i4pjiLGUTtk", // RRR
+          "579974": "i4pjiLGUTtk",
           "rrr": "i4pjiLGUTtk",
           "rrr-telugu": "i4pjiLGUTtk",
           "kalki-2898ad": "rn7tdg6cpW4",
@@ -2426,7 +2363,6 @@ class MovieshubPlayer {
         if (initialKey) {
           renderTrailerFrame(initialKey);
         } else {
-          // Show sleek loading state while resolving live
           if (trailerWrap) {
             trailerWrap.innerHTML = `
               <div style="width: 100%; height: 100%; position: relative; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff;">
@@ -2476,7 +2412,6 @@ class MovieshubPlayer {
     window.isStreamPlaying = true;
     window.userIntentionalNavigation = false;
 
-    // Prevent duplicate audio streams: Stop any active Live TV, Sports, or previous player session
     if (window.movieshubApp) {
       if (window.movieshubApp.liveTv) {
         try { window.movieshubApp.liveTv.destroy(); } catch (e) {}
@@ -2495,7 +2430,6 @@ class MovieshubPlayer {
       this.streamIframe.src = "about:blank";
     }
 
-    // Save to Continue Watching in localStorage on device
     if (window.movieshubApp && typeof window.movieshubApp.addToContinueWatching === "function") {
       window.movieshubApp.addToContinueWatching(movie);
     }
@@ -2524,7 +2458,6 @@ class MovieshubPlayer {
     this.modal.classList.remove("hidden");
     document.body.style.overflow = "hidden";
 
-    // Default to Full Movie mode as requested!
     this.switchMode(initialMode);
   }
 
@@ -2539,7 +2472,6 @@ class MovieshubPlayer {
       this.autoSwitchTimer = null;
     }
 
-    // 100% Silence and Destroy Stream Iframe DOM to prevent ANY ghost audio leaks
     if (this.streamIframe) {
       try {
         this.streamIframe.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*');
@@ -2555,7 +2487,6 @@ class MovieshubPlayer {
     }
     this.streamIframe = null;
 
-    // 100% Silence Trailer Iframe and Video
     const trailerIframe = document.getElementById("player-trailer-iframe");
     if (trailerIframe) {
       trailerIframe.src = "about:blank";
@@ -2619,7 +2550,6 @@ class MovieshubPlayer {
     document.getElementById("player-progress").style.width = `${pct}%`;
     document.getElementById("player-scrubber-handle").style.left = `${pct}%`;
 
-    // Buffer bar
     if (this.video.buffered.length > 0) {
       const bufferedEnd = this.video.buffered.end(this.video.buffered.length - 1);
       const bufPct = dur > 0 ? (bufferedEnd / dur) * 100 : 0;
