@@ -596,7 +596,7 @@ class MovieshubApp {
         </div>
 
         <div class="download-footer">
-          <span style="color:#22c55e;font-size:12px;font-weight:700;">✓ Ad-Free Direct Download • No Redirection</span>
+          <span style="color:#22c55e;font-size:12px;font-weight:700;">Download links may redirect to an external file host</span>
           <span style="color:#aaa;font-size:12px;">Created by <strong>Prem</strong></span>
         </div>
       </div>
@@ -1056,7 +1056,7 @@ class MovieshubApp {
         </div>
         <div class="wcx-banner-badges">
           <span class="wcx-banner-pill">Episodes & Seasons</span>
-          <span class="wcx-banner-pill">Zero Ads • Zero Sandbox</span>
+          <span class="wcx-banner-pill">External sources • Provider policies apply</span>
           <span class="wcx-banner-pill">${uniqueShows.length} Shows</span>
         </div>
       </div>

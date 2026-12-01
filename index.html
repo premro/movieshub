@@ -7,7 +7,7 @@
   <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Movieshub • Stream Tamil, English, Hindi, Telugu & Malayalam Movies in 4K • Created by Prem</title>
-  <meta name="description" content="Movieshub - Pure ad-free streaming with instant language filters for Tamil, English, Hindi, Telugu, and Malayalam. Created by Prem.">
+  <meta name="description" content="Movieshub - Browse Tamil, English, Hindi, Telugu, and Malayalam movies. Playback is provided by external streaming services.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="alternate icon" href="favicon.ico">
   <link rel="stylesheet" href="css/styles.css?v=20261128_wcx">
@@ -44,66 +44,6 @@
         return _origFetch.apply(this, [url, options]);
       };
     }
-
-    // Anti-Redirect & Anti-Popup Defense Shield (Blocks ad hijackings & rogue popups without sandbox playback blockage)
-    (function() {
-      window.isStreamPlaying = false;
-      window.userIntentionalNavigation = false;
-
-      // 1. Anti-Framebusting Guard: Prevents cross-origin iframes from executing top.location redirects
-      window.addEventListener("beforeunload", function(e) {
-        if (window.isStreamPlaying && !window.userIntentionalNavigation) {
-          e.preventDefault();
-          e.returnValue = "Stay on Movieshub";
-          return "Stay on Movieshub";
-        }
-      });
-
-      // 2. Override window.open to block unauthorized popups, ad tabs & redirects
-      const _origOpen = window.open;
-      window.open = function(url, target, features) {
-        if (typeof url === "string" && url.trim().length > 0) {
-          try {
-            const parsed = new URL(url, window.location.href);
-            const allowed = [window.location.hostname, "youtube.com", "www.youtube.com", "youtu.be"];
-            if (allowed.some(h => parsed.hostname === h || parsed.hostname.endsWith("." + h))) {
-              return _origOpen.call(window, url, target, features);
-            }
-          } catch (e) {}
-          console.warn("[Movieshub Shield] Blocked unauthorized ad popup redirect:", url);
-          return null;
-        }
-        return null;
-      };
-
-      // 3. Block rogue external ad clicks & link hijacking
-      document.addEventListener("click", function(e) {
-        const anchor = e.target && e.target.closest ? e.target.closest("a") : null;
-        if (anchor && anchor.href) {
-          try {
-            const parsed = new URL(anchor.href, window.location.href);
-            const isLocal = parsed.hostname === window.location.hostname || anchor.getAttribute("href")?.startsWith("#");
-            const isYouTube = parsed.hostname.includes("youtube.com") || parsed.hostname.includes("youtu.be");
-            if (!isLocal && !isYouTube) {
-              e.preventDefault();
-              e.stopPropagation();
-              console.warn("[Movieshub Shield] Blocked rogue ad anchor click:", anchor.href);
-            } else if (isLocal) {
-              window.userIntentionalNavigation = true;
-            }
-          } catch (err) {}
-        }
-      }, true);
-
-      // 4. Refocus parent window if iframe tries window blur trick
-      window.addEventListener("blur", function() {
-        if (window.isStreamPlaying && !window.userIntentionalNavigation) {
-          setTimeout(function() {
-            try { window.focus(); } catch(err) {}
-          }, 60);
-        }
-      });
-    })();
 
     function handlePosterError(img, title, year) {
       const pfx = window.API_PREFIX || "";
@@ -299,7 +239,7 @@
     <div class="footer-creator">
       <span class="heart-pulse">❤️</span> Created by <strong>Prem</strong>
     </div>
-    <p>© 2026 Movieshub • Pure Cinema Experience • Zero Ads • Created by Prem</p>
+    <p>© 2026 Movieshub • Cinema Experience • Playback depends on external providers • Created by Prem</p>
   </footer>
 
   <!-- Scripts -->

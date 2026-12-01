@@ -9,7 +9,7 @@ const path = require('path');
 const { URL, URLSearchParams } = require('url');
 
 const NETMIRROR_SECRET = process.env.NETMIRROR_SECRET || 'net###@@sss';
-const TMDB_KEYS = process.env.TMDB_KEYS 
+const TMDB_KEYS = process.env.TMDB_KEYS
   ? process.env.TMDB_KEYS.split(',').map(k => k.trim()).filter(Boolean)
   : ['c8dea14dc917687ac631a52620e4f7ad', '3cb41ecea3bf606c56552db3d17adefd'];
 
@@ -85,9 +85,13 @@ try {
   console.error('[Cache Init Error]', e);
 }
 
-function fetchJson(url, options = {}) {
+function fetchJson(url, options = {}, redirectCount = 0) {
   return new Promise((resolve, reject) => {
+    if (redirectCount > 4) return reject(new Error('Too many redirects'));
     const u = new URL(url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+      return reject(new Error('Unsupported URL protocol'));
+    }
     const client = u.protocol === 'http:' ? http : https;
     const req = client.request(u, {
       method: options.method || 'GET',
@@ -98,6 +102,11 @@ function fetchJson(url, options = {}) {
       },
       timeout: options.timeout || 6000
     }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        const redirectUrl = new URL(res.headers.location, u).toString();
+        res.resume();
+        return resolve(fetchJson(redirectUrl, options, redirectCount + 1));
+      }
       let data = '';
       res.on('data', chunk => data += chunk);
       res.on('end', () => {
@@ -234,8 +243,8 @@ function normalizeMovie(item) {
     18: 'Drama', 27: 'Horror', 878: 'Sci-Fi', 53: 'Thriller', 10749: 'Romance'
   };
   const genres = (item.genre_ids || []).slice(0, 3).map(gid => genreMap[gid] || 'Cinema');
-  const matchPct = (typeof vote === 'number') 
-    ? `${Math.min(99, Math.max(70, Math.floor(vote * 10 + 10)))}%` 
+  const matchPct = (typeof vote === 'number')
+    ? `${Math.min(99, Math.max(70, Math.floor(vote * 10 + 10)))}%`
     : '98%';
 
   return {
@@ -1482,7 +1491,7 @@ function generatePlayerHtml(tmId, mtype, title, lang, netId, year, prefix = '') 
       <div class="loader-overlay" id="loader">
         <div class="spinner"></div>
         <div class="loader-text" id="loaderTitle">Connecting to Stream...</div>
-        <div class="loader-sub">Loading Full Movie Stream • Ad-Free</div>
+        <div class="loader-sub">Loading stream from external provider</div>
       </div>
       <iframe id="mainStreamFrame" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe>
     </div>
@@ -1552,7 +1561,7 @@ function generate1TamilMVHtml(tmId, mtype, title, lang, year, prefix = "") {
   const safeTitle = (title || "Movie").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   const cleanSearchTitle = (title || "Movie").replace(/\[.*?\]/g, "").replace(/[^\w\s]/g, " ").replace(/\s+/g, " ").trim();
   const isTv = mtype === "tv";
-  const fallbackStream = isTv 
+  const fallbackStream = isTv
     ? `https://vidlink.pro/tv/${tmId}/1/1?multiLang=true`
     : `https://vidlink.pro/movie/${tmId}?multiLang=true`;
 
@@ -2360,7 +2369,7 @@ function generateMoviesdaHtml(tmId, mtype, title, lang, year, prefix = "") {
   const embedUrl = `${prefix}/stream/moviesda/embed?file_id=${fileId}&title=${encodeURIComponent(cleanTitle)}&year=${year}`;
   const downloadUrl = `${prefix}/api/download?file_id=${fileId}&title=${encodeURIComponent(cleanTitle)}&year=${year}`;
   const isTv = mtype === "tv";
-  const fallbackStream = isTv 
+  const fallbackStream = isTv
     ? `https://vidlink.pro/tv/${tmId}/1/1?multiLang=true`
     : `https://vidlink.pro/movie/${tmId}?multiLang=true`;
 
@@ -3214,13 +3223,13 @@ module.exports = async (req, res) => {
                  .replace(/<h2>.*?<\/h2>/gis, "")
                  .replace(/<div class="buffer-note">.*?<\/div>/gis, "");
 
-      // 2. Strip popunder ads, trackers, and devtool blockers + block window.open
+      // 2. Strip known tracker and devtool scripts from the Moviesda embed.
       html = html.replace(/<script[^>]*src="[^"]*(?:aclib|acscdn|popunder|monetag|profiton|disable-devtool)[^"]*"[^>]*>[\s\S]*?<\/script>/gi, "")
                  .replace(/<script[^>]*>[\s\S]*?(?:aclib|popunder|disable-devtool)[\s\S]*?<\/script>/gi, "")
                  .replace(/<script[^>]*googletagmanager[\s\S]*?<\/script>/gi, "")
                  .replace(/<script[^>]*cloudflareinsights[\s\S]*?<\/script>/gi, "");
-      const moviesdaHeadShield = "<head>\n<base href=\"https://play.onestream.today/stream/page/\">\n<script>window.open=function(){return null;};</script>";
-      html = /<head>/i.test(html) ? html.replace(/<head>/i, moviesdaHeadShield) : (moviesdaHeadShield + html);
+      const moviesdaHead = "<head>\n<base href=\"https://play.onestream.today/stream/page/\">";
+      html = /<head>/i.test(html) ? html.replace(/<head>/i, moviesdaHead) : (moviesdaHead + html);
 
       // 3. Inject Watermark-Killer CSS & Floating Download Button
       const injectCss = `
@@ -3458,11 +3467,10 @@ module.exports = async (req, res) => {
     const targetUrl = `https://webvp.watch21.shop/play/watchcinemo.php?tm_id=${encodeURIComponent(tmId)}&nid=${encodeURIComponent(safeNid)}&year=${safeYear}&se=${safeSe}&ep=${safeEp}&ts=${ts}&sig=${sig}&hasExt=true`;
 
     const isTv = safeSe !== '0' && safeEp !== '0';
-    const fallbackStreamUrl = isTv 
-      ? `https://vidsrc.su/embed/tv/${encodeURIComponent(tmId)}/${safeSe}/${safeEp}`
-      : `https://vidsrc.su/embed/movie/${encodeURIComponent(tmId)}`;
-    // Match watched.cx: sandbox="allow-scripts allow-same-origin" without allow-popups or allow-top-navigation
-    const fallbackCleanEmbed = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="dns-prefetch" href="//vidsrc.su"><link rel="preconnect" href="https://vidsrc.su" crossorigin><style>html,body,iframe{width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;overflow:hidden!important;}</style></head><body><iframe src="${fallbackStreamUrl}" sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe></body></html>`;
+    const fallbackStreamUrl = isTv
+      ? `https://vidlink.pro/tv/${encodeURIComponent(tmId)}/${safeSe}/${safeEp}?primaryColor=e50914&autoplay=true`
+      : `https://vidlink.pro/movie/${encodeURIComponent(tmId)}?primaryColor=e50914&autoplay=true`;
+    const fallbackCleanEmbed = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="dns-prefetch" href="//vidlink.pro"><link rel="preconnect" href="https://vidlink.pro" crossorigin><style>html,body,iframe{width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;overflow:hidden!important;}</style></head><body><iframe src="${fallbackStreamUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe></body></html>`;
 
     try {
       const { buffer, statusCode } = await fetchBuffer(targetUrl, {
@@ -3486,20 +3494,12 @@ module.exports = async (req, res) => {
         .replace(/<script[^>]*>(?:(?!<\/script>)[\s\S])*?(?:window\.open|top\.location|parent\.location|popunder|aclib|monetag|watched\.cx|disable-devtool)[\s\S]*?<\/script>/gi, '');
 
       const baseTag = '<base href="https://webvp.watch21.shop/play/">';
-      const antiRedirectShield = `
+      const playerHints = `
         <link rel="dns-prefetch" href="//webvp.watch21.shop">
         <link rel="preconnect" href="https://webvp.watch21.shop" crossorigin>
         <script>
           (function() {
-            window.open = function() { return null; };
             window.DisableDevtool = function() {};
-            document.addEventListener('click', function(e) {
-              var a = e.target && e.target.closest ? e.target.closest('a') : null;
-              if (a && a.href && !a.href.startsWith('#')) {
-                e.preventDefault();
-                e.stopPropagation();
-              }
-            }, true);
             // Smooth HLS.js & HTML5 video buffering optimization
             var origHls = window.Hls;
             Object.defineProperty(window, 'Hls', {
@@ -3571,9 +3571,9 @@ module.exports = async (req, res) => {
         </style>
       `;
       if (htmlStr.includes('<head>')) {
-        htmlStr = htmlStr.replace('<head>', `<head>${baseTag}${antiRedirectShield}${customStyles}`);
+        htmlStr = htmlStr.replace('<head>', `<head>${baseTag}${playerHints}${customStyles}`);
       } else {
-        htmlStr = `<head>${baseTag}${antiRedirectShield}${customStyles}</head>` + htmlStr;
+        htmlStr = `<head>${baseTag}${playerHints}${customStyles}</head>` + htmlStr;
       }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(htmlStr);

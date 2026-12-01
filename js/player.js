@@ -1653,17 +1653,6 @@ class MovieshubPlayer {
       }
       this.isAutoSwitchingEnabled = false;
 
-      if (!window._movieshubRedirectGuarded) {
-        window._movieshubRedirectGuarded = true;
-        window.addEventListener("beforeunload", (e) => {
-          if (this.currentMode === "movie" && !this.isUserExiting) {
-            e.preventDefault();
-            e.returnValue = "";
-            return "";
-          }
-        });
-      }
-
       if (streamWrap) {
         streamWrap.innerHTML = `
           <div class="player-preloader" id="player-preloader" style="position:absolute;inset:0;background:#050508;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:5;overflow:hidden;pointer-events:none;">
@@ -1672,7 +1661,7 @@ class MovieshubPlayer {
               <div class="spinner" style="width:46px;height:46px;border:3.5px solid rgba(255,255,255,0.15);border-top-color:#ffffff;border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:16px;"></div>
               <div style="font-size:20px;font-weight:800;color:#fff;letter-spacing:0.5px;text-shadow:0 2px 10px rgba(0,0,0,0.8);">${safeTitle}</div>
               <div id="player-loader-status" style="font-size:14px;color:#22c55e;font-weight:700;margin-top:10px;">Connecting to Watched.cx (Prism 4K)...</div>
-              <div id="player-loader-sub" style="font-size:12px;color:#9ca3af;margin-top:4px;">Protected Ad-Free Stream • No Redirection • Ultra HD</div>
+              <div id="player-loader-sub" style="font-size:12px;color:#9ca3af;margin-top:4px;">Third-party stream • Redirects and ads depend on the provider.</div>
             </div>
           </div>
 
@@ -1998,8 +1987,8 @@ class MovieshubPlayer {
               .catch(err => {
                 console.warn("[Movieshub] Server 1 fetch failed, falling back to clean upstream:", err);
                 const instantStreamUrl = mtype === "tv"
-                  ? `https://vidsrc.su/embed/tv/${resolvedTmdbId}/${season}/${episode}`
-                  : `https://vidsrc.su/embed/movie/${resolvedTmdbId}`;
+                  ? `https://vidlink.pro/tv/${resolvedTmdbId}/${season}/${episode}?primaryColor=e50914&autoplay=true`
+                  : `https://vidlink.pro/movie/${resolvedTmdbId}?primaryColor=e50914&autoplay=true`;
                 curIframe.removeAttribute("srcdoc");
                 if (curIframe.removeAttribute) curIframe.removeAttribute("sandbox");
                 curIframe.src = instantStreamUrl;
@@ -2432,9 +2421,7 @@ class MovieshubPlayer {
 
   open(movie, initialMode = "movie") {
     if (!movie) return;
-    this.isUserExiting = false;
     this.currentMovie = movie;
-    window.isStreamPlaying = true;
     window.userIntentionalNavigation = false;
 
     if (window.movieshubApp) {
@@ -2487,8 +2474,6 @@ class MovieshubPlayer {
   }
 
   close() {
-    this.isUserExiting = true;
-    window.isStreamPlaying = false;
     this.modal.classList.add("hidden");
     document.body.style.overflow = "";
 

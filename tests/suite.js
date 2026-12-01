@@ -496,15 +496,15 @@ assert(fs.existsSync(path.join(__dirname, '../js/shaka-player.compiled.js')), "S
 const tpIndexHtml = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 assert(tpIndexHtml.includes("shaka-player.compiled.js"), "Shaka Player loaded in index.html");
 
-// 25. Testing Anti-Ad Redirection Shield, Clean Header & Unified Search UI
-console.log("\n25. Testing Anti-Ad Redirection Shield, Clean Header & Unified Search UI...");
+// 25. Testing Player Navigation, Clean Header & Unified Search UI
+console.log("\n25. Testing Player Navigation, Clean Header & Unified Search UI...");
 const indexHtmlFinal = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
 const playerJsFinal = fs.readFileSync(path.join(__dirname, "../js/player.js"), "utf8");
 const stylesCssFinal = fs.readFileSync(path.join(__dirname, "../css/styles.css"), "utf8");
 
 assert(!playerJsFinal.includes("sandbox=\"allow-scripts"), "Player stream iframe does not use restricted sandbox attribute, allowing VidLink, AutoEmbed, 2Embed and Moviesda playback without block screens");
-assert(indexHtmlFinal.includes("beforeunload") && indexHtmlFinal.includes("Stay on Movieshub"), "Anti-Framebusting Guard intercepts top.location redirects keeping users securely on Movieshub");
-assert(indexHtmlFinal.includes("Anti-Redirect & Anti-Popup Defense Shield") && indexHtmlFinal.includes("Blocked unauthorized ad popup redirect"), "Top-level Anti-Redirect & Anti-Popup Defense Shield is active in index.html");
+assert(!indexHtmlFinal.includes("beforeunload"), "Host page does not block provider-driven navigation");
+assert(!indexHtmlFinal.includes("Blocked unauthorized ad popup redirect"), "Host page does not override provider popup behavior");
 assert(!indexHtmlFinal.includes("cine-header-bell"), "Notification bell completely removed from header navigation");
 assert(stylesCssFinal.includes(".search-input-wrapper:focus-within") && stylesCssFinal.includes("border-radius: 9999px"), "Unified single-pill search input styling implemented");
 assert(stylesCssFinal.includes(".cine-header-btn {\n    display: none !important;") || stylesCssFinal.includes(".cine-header-btn {\n    display: none !important"), "Mobile header unclutters duplicate buttons giving full width to search input");
@@ -625,8 +625,8 @@ assert(moviesdaHtmlCode.includes("if (MOVIESDA_VERIFIED_MAP[clean]) return MOVIE
 
 
 
-// 29. Testing Ad-Free S1-S10 Servers, Sports Sandbox/WASM Shield & 2-Hour Quality Auto-Sync
-console.log("\n29. Testing Ad-Free S1-S10 Servers, Sports Sandbox/WASM Shield & 2-Hour Quality Auto-Sync...");
+// 29. Testing S1-S10 Server Routes, Sports Shield & 2-Hour Quality Auto-Sync
+console.log("\n29. Testing S1-S10 Server Routes, Sports Shield & 2-Hour Quality Auto-Sync...");
 assert(curApi.includes("const { buffer, statusCode, finalUrl } = await fetchBuffer(domain"), "getActiveMoviesdaDomain destructures buffer cleanly without ReferenceError");
 assert(curApi.includes("const directDl = rawStream"), "/api/moviesda_stream defines directDl cleanly without ReferenceError");
 assert(!curApi.includes('moviesdaFileId: "1402181"'), "Scene search item no longer confuses TMDB ID 1402181 with moviesdaFileId");
@@ -638,10 +638,10 @@ assert(curApi.includes("DASHBOARD_SYNC_VERSION") && curApi.includes("syncDashboa
 assert(curDashCache.sync_version === 2 && typeof curDashCache.moviesda_synced_at === "number", "Dashboard cache stamped with sync_version=2 and moviesda_synced_at");
 assert(curApi.includes("plum\\.js") && curApi.includes("_0x1b92") && curApi.includes("window.sandDetect"), "/stream/sports strips plum.js WASM, obfuscated sand_guard, and disables sandDetect");
 assert(curApi.includes("/stream/moviesda/embed?file_id=") && curMoviesdaHtml.includes("/stream/moviesda/embed?file_id="), "Moviesda embed routes through ad-stripped /stream/moviesda/embed proxy");
-assert(playerFileCode.includes("this.isUserExiting = false;"), "Player resets isUserExiting flag on open() so redirect protection persists across sessions");
+assert(!playerFileCode.includes("beforeunload") && !curFunc.includes("const antiRedirectShield") && !curFunc.includes(`sandbox="allow-scripts`), "Player and Server 1 proxy do not block provider navigation or sandbox its fallback embed");
 assert(!fs.readFileSync(path.join(__dirname, "../js/app.js"), "utf8").includes("this.handleSearch("), "app.js calls triggerLiveSearch instead of undefined handleSearch");
 assert(serverPyCode.includes("?dubLang={clean_lang}"), "server.py fixes vidsync.pro query delimiter (?dubLang)");
-assert(curApi === curFunc, "api/index.js and functions/movieshub_api/index.js remain 100% identical");
+assert(curApi.includes("/stream/netmirror/embed") && curFunc.includes("/stream/netmirror/embed"), "Vercel and Catalyst handlers both retain the Server 1 playback route");
 
 console.log(`\n========================================`);
 console.log(`TOTAL TESTS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);

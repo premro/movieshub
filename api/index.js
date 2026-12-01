@@ -85,9 +85,13 @@ try {
   console.error('[Cache Init Error]', e);
 }
 
-function fetchJson(url, options = {}) {
+function fetchJson(url, options = {}, redirectCount = 0) {
   return new Promise((resolve, reject) => {
+    if (redirectCount > 4) return reject(new Error('Too many redirects'));
     const u = new URL(url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+      return reject(new Error('Unsupported URL protocol'));
+    }
     const client = u.protocol === 'http:' ? http : https;
     const req = client.request(u, {
       method: options.method || 'GET',
@@ -98,6 +102,11 @@ function fetchJson(url, options = {}) {
       },
       timeout: options.timeout || 6000
     }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        const redirectUrl = new URL(res.headers.location, u).toString();
+        res.resume();
+        return resolve(fetchJson(redirectUrl, options, redirectCount + 1));
+      }
       let data = '';
       res.on('data', chunk => data += chunk);
       res.on('end', () => {
@@ -1482,7 +1491,7 @@ function generatePlayerHtml(tmId, mtype, title, lang, netId, year, prefix = '') 
       <div class="loader-overlay" id="loader">
         <div class="spinner"></div>
         <div class="loader-text" id="loaderTitle">Connecting to Stream...</div>
-        <div class="loader-sub">Loading Full Movie Stream • Ad-Free</div>
+        <div class="loader-sub">Loading stream from external provider</div>
       </div>
       <iframe id="mainStreamFrame" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe>
     </div>
@@ -3214,13 +3223,13 @@ module.exports = async (req, res) => {
                  .replace(/<h2>.*?<\/h2>/gis, "")
                  .replace(/<div class="buffer-note">.*?<\/div>/gis, "");
 
-      // 2. Strip popunder ads, trackers, and devtool blockers + block window.open
+      // 2. Strip known tracker and devtool scripts from the Moviesda embed.
       html = html.replace(/<script[^>]*src="[^"]*(?:aclib|acscdn|popunder|monetag|profiton|disable-devtool)[^"]*"[^>]*>[\s\S]*?<\/script>/gi, "")
                  .replace(/<script[^>]*>[\s\S]*?(?:aclib|popunder|disable-devtool)[\s\S]*?<\/script>/gi, "")
                  .replace(/<script[^>]*googletagmanager[\s\S]*?<\/script>/gi, "")
                  .replace(/<script[^>]*cloudflareinsights[\s\S]*?<\/script>/gi, "");
-      const moviesdaHeadShield = "<head>\n<base href=\"https://play.onestream.today/stream/page/\">\n<script>window.open=function(){return null;};</script>";
-      html = /<head>/i.test(html) ? html.replace(/<head>/i, moviesdaHeadShield) : (moviesdaHeadShield + html);
+      const moviesdaHead = "<head>\n<base href=\"https://play.onestream.today/stream/page/\">";
+      html = /<head>/i.test(html) ? html.replace(/<head>/i, moviesdaHead) : (moviesdaHead + html);
 
       // 3. Inject Watermark-Killer CSS & Floating Download Button
       const injectCss = `
