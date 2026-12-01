@@ -1969,13 +1969,20 @@ class MovieshubPlayer {
             const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
             const timeoutId = controller ? setTimeout(() => controller.abort(), 7000) : null;
 
-            fetch(srv.url, controller ? { signal: controller.signal } : {})
+            let streamRequest;
+            try {
+              streamRequest = fetch(srv.url, controller ? { signal: controller.signal } : {});
+            } catch (err) {
+              streamRequest = Promise.reject(err);
+            }
+
+            streamRequest
               .then(res => {
-                if (timeoutId) clearTimeout(timeoutId);
                 if (!res.ok) throw new Error("HTTP " + res.status);
                 return res.text();
               })
               .then(html => {
+                if (timeoutId) clearTimeout(timeoutId);
                 if (html && html.includes("<") && !html.includes("Stream Proxy error") && !html.includes("Not Found") && !html.includes("Unauthorised") && (html.includes("artplayer") || html.includes("<video") || html.includes("<iframe"))) {
                   curIframe.removeAttribute("src");
                   curIframe.srcdoc = html;
@@ -1985,6 +1992,7 @@ class MovieshubPlayer {
                 }
               })
               .catch(err => {
+                if (timeoutId) clearTimeout(timeoutId);
                 console.warn("[Movieshub] Server 1 fetch failed, falling back to clean upstream:", err);
                 const instantStreamUrl = mtype === "tv"
                   ? `https://vidlink.pro/tv/${resolvedTmdbId}/${season}/${episode}?primaryColor=e50914&autoplay=true`
@@ -2002,31 +2010,39 @@ class MovieshubPlayer {
           curIframe.src = "about:blank";
 
           const proxyUrl = `${pfx}/stream/embed/proxy?url=${encodeURIComponent(srv.url)}`;
-          const fetchProxyHtml = () => {
+          const fetchProxyHtml = (isRetry = false) => {
             const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-            let timeoutId;
-            const request = fetch(proxyUrl, ctrl ? { signal: ctrl.signal } : {})
+            const timeoutId = ctrl ? setTimeout(() => ctrl.abort(), 5500) : null;
+            let request;
+
+            try {
+              request = fetch(proxyUrl, ctrl ? { signal: ctrl.signal } : {});
+            } catch (err) {
+              if (timeoutId) clearTimeout(timeoutId);
+              if (!isRetry) return fetchProxyHtml(true);
+              return Promise.reject(err);
+            }
+
+            return request
               .then(res => {
                 if (!res.ok) throw new Error("Proxy HTTP " + res.status);
                 return res.text();
               })
               .then(cleanHtml => {
+                if (timeoutId) clearTimeout(timeoutId);
                 if (cleanHtml && cleanHtml.includes("<") && !cleanHtml.includes("Server busy") && !cleanHtml.includes("Stream timeout")) {
                   return cleanHtml;
                 }
                 throw new Error("Empty or busy proxy HTML");
+              })
+              .catch(err => {
+                if (timeoutId) clearTimeout(timeoutId);
+                if (!isRetry) return fetchProxyHtml(true);
+                throw err;
               });
-            const timeout = new Promise((resolve, reject) => {
-              timeoutId = setTimeout(() => {
-                if (ctrl) ctrl.abort();
-                reject(new Error("Proxy request timed out"));
-              }, 5500);
-            });
-            return Promise.race([request, timeout]).finally(() => clearTimeout(timeoutId));
           };
 
           fetchProxyHtml()
-            .catch(() => fetchProxyHtml())
             .then(cleanHtml => {
               curIframe.removeAttribute("src");
               curIframe.srcdoc = cleanHtml;

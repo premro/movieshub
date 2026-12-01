@@ -5668,3 +5668,61 @@ body {
   }
 }
 
+/* Keep the server list independently scrollable and clear of the fixed bottom navigation. */
+.player-server-bar {
+  width: 100%;
+  min-width: 0;
+  flex-wrap: nowrap !important;
+}
+
+.player-server-left {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden !important;
+}
+
+.player-server-pills {
+  display: flex !important;
+  flex: 1 1 auto;
+  flex-wrap: nowrap !important;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+}
+
+.srv-pill-btn {
+  flex: 0 0 auto;
+}
+
+.player-server-right {
+  min-width: 0;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .player-server-bar {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .player-server-left,
+  .player-server-pills {
+    width: 100% !important;
+  }
+
+  .player-server-pills {
+    flex: 0 1 auto;
+  }
+
+  .player-server-right {
+    width: 100% !important;
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+    justify-content: flex-start !important;
+  }
+}
+
