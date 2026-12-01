@@ -2002,27 +2002,39 @@ class MovieshubPlayer {
           curIframe.src = "about:blank";
 
           const proxyUrl = `${pfx}/stream/embed/proxy?url=${encodeURIComponent(srv.url)}`;
-          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-          const tId = ctrl ? setTimeout(() => ctrl.abort(), 5500) : null;
-
-          fetch(proxyUrl, ctrl ? { signal: ctrl.signal } : {})
-            .then(res => {
-              if (tId) clearTimeout(tId);
-              if (!res.ok) throw new Error("Proxy HTTP " + res.status);
-              return res.text();
-            })
-            .then(cleanHtml => {
-              if (cleanHtml && cleanHtml.includes("<") && !cleanHtml.includes("Server busy") && !cleanHtml.includes("Stream timeout")) {
-                curIframe.removeAttribute("src");
-                curIframe.srcdoc = cleanHtml;
-                hidePreloader();
-              } else {
+          const fetchProxyHtml = () => {
+            const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+            let timeoutId;
+            const request = fetch(proxyUrl, ctrl ? { signal: ctrl.signal } : {})
+              .then(res => {
+                if (!res.ok) throw new Error("Proxy HTTP " + res.status);
+                return res.text();
+              })
+              .then(cleanHtml => {
+                if (cleanHtml && cleanHtml.includes("<") && !cleanHtml.includes("Server busy") && !cleanHtml.includes("Stream timeout")) {
+                  return cleanHtml;
+                }
                 throw new Error("Empty or busy proxy HTML");
-              }
+              });
+            const timeout = new Promise((resolve, reject) => {
+              timeoutId = setTimeout(() => {
+                if (ctrl) ctrl.abort();
+                reject(new Error("Proxy request timed out"));
+              }, 5500);
+            });
+            return Promise.race([request, timeout]).finally(() => clearTimeout(timeoutId));
+          };
+
+          fetchProxyHtml()
+            .catch(() => fetchProxyHtml())
+            .then(cleanHtml => {
+              curIframe.removeAttribute("src");
+              curIframe.srcdoc = cleanHtml;
+              hidePreloader();
             })
             .catch(() => {
-              curIframe.removeAttribute("srcdoc");
-              curIframe.src = srv.url;
+              curIframe.removeAttribute("src");
+              curIframe.srcdoc = `<!DOCTYPE html><html><body style="margin:0;background:#000;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;padding:24px;box-sizing:border-box;"><div>Unable to load this stream through the playback proxy. Please try another server.</div></body></html>`;
               hidePreloader();
             });
         }
