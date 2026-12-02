@@ -8,5 +8,90 @@
     "https://moviesda.io",
     "https://moviesda.mobi",
     "https://moviesda.net"
+  ],
+  "redirect_check_interval_ms": 3600000,
+  "imdb_daily_sync": true,
+  "servers": [
+    {
+      "id": "shuttletv",
+      "name": "ShuttleTV",
+      "badge": "Direct HD (ShuttleTV)",
+      "sourceUrl": "https://shuttletv.pk/",
+      "embedOrigin": "https://cinesrc.st",
+      "embedPattern": "https://cinesrc.st/embed/{type}/{tmdbId}",
+      "type": "proxy_embed",
+      "priority": 1
+    },
+    {
+      "id": "movy",
+      "name": "Movy.sx",
+      "badge": "4K Ultra (Movy)",
+      "sourceUrl": "https://www.movy.sx/",
+      "embedOrigin": "https://www.vidy.st",
+      "embedPattern": "https://www.vidy.st/{type}/{tmdbId}",
+      "type": "proxy_embed",
+      "priority": 2
+    },
+    {
+      "id": "cinelite",
+      "name": "CineLite",
+      "badge": "Fast Stream (CineLite)",
+      "sourceUrl": "https://cinelite.xyz/",
+      "embedOrigin": "https://embed.cinelite.xyz",
+      "embedPattern": "https://embed.cinelite.xyz/{type}/{tmdbId}",
+      "type": "proxy_embed",
+      "priority": 3
+    },
+    {
+      "id": "rivo",
+      "name": "Rivo",
+      "badge": "Direct Cloud (Rivo)",
+      "sourceUrl": "https://rivo.st/",
+      "embedOrigin": "https://rivo.st",
+      "embedPattern": "/stream/rivo/embed?tm_id={tmdbId}&type={type}&se={se}&ep={ep}",
+      "type": "native_or_proxy",
+      "priority": 4
+    },
+    {
+      "id": "111flix",
+      "name": "111Flix",
+      "badge": "VidQueen HD (111Flix)",
+      "sourceUrl": "https://111flix.net/",
+      "embedOrigin": "https://player.vidqueen.st",
+      "embedPattern": "https://player.vidqueen.st/embed/{type}/{tmdbId}",
+      "type": "proxy_embed",
+      "priority": 5
+    },
+    {
+      "id": "7movies",
+      "name": "7Movies",
+      "badge": "Cinezo + DL (7Movies)",
+      "sourceUrl": "https://7movies.ws/",
+      "embedOrigin": "https://player.cinezo.live",
+      "embedPattern": "https://player.cinezo.live/embed/{type}/{tmdbId}",
+      "downloadPattern": "https://streamrip.fun/{type}/{tmdbId}",
+      "type": "proxy_embed",
+      "priority": 6
+    },
+    {
+      "id": "netmirror",
+      "name": "NetMirror Explore",
+      "badge": "Explore Direct (NetMirror)",
+      "sourceUrl": "https://netmirror.ltd/explore/movies",
+      "embedOrigin": "https://netmirror.ltd",
+      "embedPattern": "https://netmirror.ltd/watch-tmdb/{tmdbId}?type={type}",
+      "type": "proxy_embed",
+      "priority": 7
+    },
+    {
+      "id": "dramahq",
+      "name": "DramaHQ",
+      "badge": "Direct MP4/HLS (DramaHQ)",
+      "sourceUrl": "https://dramahq.tv/",
+      "embedOrigin": "https://dramahq.tv",
+      "embedPattern": "/stream/dramahq/embed?tm_id={tmdbId}&type={type}&se={se}&ep={ep}",
+      "type": "direct_extract",
+      "priority": 8
+    }
   ]
 }

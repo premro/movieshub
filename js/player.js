@@ -194,7 +194,7 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>${safeTitle} - Moviesda ${year || ''} Tamil HD</title>
   <style>
-- { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #fff; }
     .m-frame-box { width: 100%; height: 100%; position: relative; background: #000; overflow: hidden; }
     #nativeVideo { width: 100%; height: 100%; object-fit: contain; background: #000; display: none; }
@@ -653,8 +653,34 @@ class MovieshubPlayer {
     this.currentSubtitle = "Off";
     this.hideControlsTimer = null;
     this.storageKey = "movieshub_playback_resume";
+    this.serverRegistry = null;
+    this.serversLastLoadedAt = 0;
+    this.toggleFullscreen = null;
 
     this.initDOM();
+    this.refreshServerRegistry();
+  }
+
+  async refreshServerRegistry(force = false) {
+    if (typeof fetch !== "function") return null;
+    const now = Date.now();
+    if (!force && this.serverRegistry && (now - this.serversLastLoadedAt < 5 * 60 * 1000)) {
+      return this.serverRegistry;
+    }
+    try {
+      const pfx = (typeof window !== "undefined" && window.API_PREFIX) ? window.API_PREFIX : "";
+      const url = `${pfx}/api/servers${force ? "?refresh=1&t=" + now : ""}`;
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res || !res.ok) return this.serverRegistry;
+      const data = await res.json();
+      if (data && Array.isArray(data.servers)) {
+        this.serverRegistry = data.servers;
+        this.serversLastLoadedAt = now;
+      }
+    } catch (e) {
+      // Fallback to built-in server registry
+    }
+    return this.serverRegistry;
   }
 
   initDOM() {
@@ -1148,9 +1174,11 @@ class MovieshubPlayer {
       this.showToastIndicator("⏪ -10s");
     };
 
-    // Fullscreen toggle across all servers
+    // Fullscreen toggle across movies, trailers, and all servers
     const toggleFullscreen = () => {
-      const container = document.getElementById("playerStreamFrameContainer") || this.modal;
+      const container = this.currentMode === "trailer"
+        ? (document.getElementById("player-screen-wrap") || this.modal)
+        : (document.getElementById("playerStreamFrameContainer") || this.modal);
       if (!document.fullscreenElement && !document.webkitFullscreenElement) {
         if (container.requestFullscreen) {
           container.requestFullscreen().catch(() => {
@@ -1166,12 +1194,15 @@ class MovieshubPlayer {
         else if (document.webkitExitFullscreen) document.webkitExitFullscreen().catch(() => {});
       }
     };
+    this.toggleFullscreen = toggleFullscreen;
 
     fullscreenBtn.addEventListener("click", () => toggleFullscreen());
 
     // Keyboard controls in Player (Active across ALL servers)
     window.addEventListener("keydown", (e) => {
       if (this.modal.classList.contains("hidden")) return;
+      const activeTag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
+      if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") return;
 
       if (e.key === "Escape") {
         e.preventDefault();
@@ -1233,6 +1264,7 @@ class MovieshubPlayer {
 
     // Listen for remote events from iframes
     window.addEventListener("message", (e) => {
+      if (e.origin && e.origin !== window.location.origin && e.origin !== "null") return;
       if (!e.data || typeof e.data !== "object") return;
       if (e.data.type === "player:fullscreen_toggle") {
         toggleFullscreen();
@@ -1537,7 +1569,97 @@ class MovieshubPlayer {
       let season = parseInt(movie?.season || 1, 10) || 1;
       let episode = parseInt(movie?.episode || 1, 10) || 1;
 
-      const buildServers = (curSeason, curEpisode) => [
+      const buildServers = (curSeason, curEpisode) => {
+        const resolveTpl = (tpl) => String(tpl || "")
+          .replace(/\{type\}/g, mtype)
+          .replace(/\{tmdbId\}/g, String(resolvedTmdbId))
+          .replace(/\{se\}/g, String(curSeason))
+          .replace(/\{ep\}/g, String(curEpisode));
+
+        const defaultDynamicServers = [
+          {
+            id: "shuttletv",
+            name: "ShuttleTV",
+            badge: "Direct HD (ShuttleTV)",
+            embedPattern: "https://cinesrc.st/embed/{type}/{tmdbId}",
+            type: "proxy_embed"
+          },
+          {
+            id: "movy",
+            name: "Movy.sx",
+            badge: "4K Ultra (Movy)",
+            embedPattern: "https://www.vidy.st/{type}/{tmdbId}",
+            type: "proxy_embed"
+          },
+          {
+            id: "cinelite",
+            name: "CineLite",
+            badge: "Fast Stream (CineLite)",
+            embedPattern: "https://embed.cinelite.xyz/{type}/{tmdbId}",
+            type: "proxy_embed"
+          },
+          {
+            id: "rivo",
+            name: "Rivo",
+            badge: "Direct Cloud (Rivo)",
+            embedPattern: "/stream/rivo/embed?tm_id={tmdbId}&type={type}&se={se}&ep={ep}",
+            type: "native_or_proxy"
+          },
+          {
+            id: "111flix",
+            name: "111Flix",
+            badge: "VidQueen HD (111Flix)",
+            embedPattern: "https://player.vidqueen.st/embed/{type}/{tmdbId}",
+            type: "proxy_embed"
+          },
+          {
+            id: "7movies",
+            name: "7Movies",
+            badge: "Cinezo + DL (7Movies)",
+            embedPattern: "https://player.cinezo.live/embed/{type}/{tmdbId}",
+            type: "proxy_embed"
+          },
+          {
+            id: "netmirror",
+            name: "NetMirror Explore",
+            badge: "Explore Direct (NetMirror)",
+            embedPattern: "https://netmirror.ltd/watch-tmdb/{tmdbId}?type={type}",
+            type: "proxy_embed"
+          },
+          {
+            id: "dramahq",
+            name: "DramaHQ",
+            badge: "Direct MP4/HLS (DramaHQ)",
+            embedPattern: "/stream/dramahq/embed?tm_id={tmdbId}&type={type}&se={se}&ep={ep}",
+            type: "direct_extract"
+          }
+        ];
+
+        const regList = (Array.isArray(this.serverRegistry) && this.serverRegistry.length > 0)
+          ? this.serverRegistry
+          : defaultDynamicServers;
+
+        const dynamicBuilt = [];
+        const seenDynamicHosts = new Set();
+        regList.forEach((entry, idx) => {
+          if (!entry || !entry.embedPattern) return;
+          const rawUrl = resolveTpl(entry.embedPattern);
+          const finalUrl = rawUrl.startsWith("/") ? `${pfx}${rawUrl}` : rawUrl;
+          const canonKey = `${entry.id || idx}:${finalUrl.toLowerCase().replace(/\/+$/, "")}`;
+          if (seenDynamicHosts.has(canonKey)) return;
+          seenDynamicHosts.add(canonKey);
+          const srvIdNum = 11 + idx;
+          dynamicBuilt.push({
+            id: `s${srvIdNum}`,
+            serverKey: entry.id || `srv${srvIdNum}`,
+            name: entry.name || `Server ${srvIdNum}`,
+            badge: entry.badge || "HD Stream",
+            url: finalUrl,
+            directLocal: finalUrl.startsWith(`${pfx}/stream/`) || finalUrl.startsWith("/stream/")
+          });
+        });
+
+        const rawServers = [
         {
           id: "wcx",
           name: "Watched.cx",
@@ -1558,6 +1680,7 @@ class MovieshubPlayer {
           id: "s1",
           name: "Server 1",
           badge: "Movieshub Cloud",
+          directLocal: true,
           url: mtype === "tv"
             ? `${pfx}/stream/netmirror/embed?tm_id=${resolvedTmdbId}&nid=${netId}&year=${movie?.year || 2024}&lang=${safeLang}&se=${curSeason}&ep=${curEpisode}`
             : `${pfx}/stream/netmirror/embed?tm_id=${resolvedTmdbId}&nid=${netId}&year=${movie?.year || 2024}&lang=${safeLang}`
@@ -1622,6 +1745,7 @@ class MovieshubPlayer {
           id: "s9",
           name: "Server 9",
           badge: "Moviesda Tamil HD",
+          directLocal: true,
           url: (movie?.moviesdaFileId || getVerifiedMoviesdaFileId(movie?.title, resolvedTmdbId) || getVerifiedMoviesdaFileId(cleanTitle, resolvedTmdbId))
             ? `${pfx}/stream/moviesda/embed?file_id=${encodeURIComponent(movie?.moviesdaFileId || getVerifiedMoviesdaFileId(movie?.title, resolvedTmdbId) || getVerifiedMoviesdaFileId(cleanTitle, resolvedTmdbId))}`
             : `${pfx}/moviesda.html?id=${encodeURIComponent(resolvedTmdbId)}&type=${encodeURIComponent(mtype)}&title=${encodeURIComponent(cleanTitle)}&year=${encodeURIComponent(movie?.year || 2026)}`
@@ -1633,8 +1757,23 @@ class MovieshubPlayer {
           url: mtype === "tv"
             ? `https://vidlink.pro/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?multiLang=true&primaryColor=e50914&autoplay=true`
             : `https://vidlink.pro/movie/${resolvedTmdbId}?multiLang=true&primaryColor=e50914&autoplay=true`
+        },
+        ...dynamicBuilt
+        ];
+
+        const deduped = [];
+        const seenUrls = new Set();
+        const seenIds = new Set();
+        for (const s of rawServers) {
+          if (!s || !s.url) continue;
+          const normUrl = String(s.url).replace(/\/+$/, "").toLowerCase();
+          if (seenIds.has(s.id) || (s.id !== "wcx" && seenUrls.has(normUrl))) continue;
+          seenIds.add(s.id);
+          if (s.id !== "wcx") seenUrls.add(normUrl);
+          deduped.push(s);
         }
-      ];
+        return deduped;
+      };
 
       let servers = buildServers(season, episode);
       let activeWcxSourceId = "prism";
@@ -1884,8 +2023,174 @@ class MovieshubPlayer {
         }
       }
 
+      const playbackDiagnosticPrefix = "[MoviesHub Playback Diagnostic]";
+      const playbackDiagnosticStore = (typeof window !== "undefined")
+        ? (window.__movieshubPlaybackDiagnostics = window.__movieshubPlaybackDiagnostics || { records: {} })
+        : null;
+      let activePlaybackDiagnostic = null;
+      const playbackDiagnosticSessionId = (typeof window !== "undefined" && window.crypto?.randomUUID)
+        ? window.crypto.randomUUID()
+        : `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const playbackDiagnosticsLocalOnly = typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" || window.location.hostname === "::1");
+      const playbackDiagnosticObservedVideos = new WeakSet();
+      const playbackDiagnosticObservers = new WeakMap();
+      const diagnosticError = (err) => ({
+        name: err?.name || "Error",
+        message: err?.message || String(err),
+        stack: err?.stack || ""
+      });
+      const logPlaybackDiagnostic = (record, eventName, details = {}) => {
+        if (!record) return;
+        const now = Date.now();
+        const entry = {
+          event: eventName,
+          at: new Date(now).toISOString(),
+          elapsedFromSelectionMs: now - record.startedAtMs,
+          ...details
+        };
+        record.events.push(entry);
+        record.lastEvent = entry;
+        if (playbackDiagnosticsLocalOnly) {
+          const diagnosticEvent = {
+            timestamp: entry.at,
+            sessionId: playbackDiagnosticSessionId,
+            serverId: record.serverId,
+            serverName: record.serverName,
+            providerUrl: record.serverUrl || null,
+            generatedProxyUrl: record.generatedProxyUrl || null,
+            eventType: eventName,
+            httpStatus: details.status ?? null,
+            responseSize: details.bodyLength ?? details.contentLength ?? details.htmlLength ?? null,
+            errorMessage: details.error?.message || details.message || details.reason || null,
+            timings: { ...record.timings, elapsedFromSelectionMs: entry.elapsedFromSelectionMs },
+            details: entry
+          };
+          try {
+            void fetch(`${window.location.origin}/api/diagnostics`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(diagnosticEvent),
+              keepalive: true
+            }).catch(() => {});
+          } catch (_) {}
+        }
+        if (playbackDiagnosticStore) {
+          playbackDiagnosticStore.records[record.serverId] = record;
+          playbackDiagnosticStore.latest = record;
+          console.info(playbackDiagnosticPrefix, eventName, entry);
+        }
+      };
+      const markPlaybackDiagnostic = (record, markName) => {
+        if (!record) return null;
+        const now = Date.now();
+        record.marks[markName] = now;
+        const requestStart = record.marks.proxyRequestStartedAt || record.marks.serverRequestStartedAt;
+        const responseAtMark = record.marks.proxyResponseAt || record.marks.serverResponseAt;
+        const responseAt = record.marks.proxyBodyReceivedAt || record.marks.serverBodyReceivedAt;
+        if (requestStart && responseAtMark) record.timings.requestToResponseMs = responseAtMark - requestStart;
+        if (requestStart) {
+          record.timings.requestToSrcdocAssignmentMs = record.marks.srcdocAssignedAt ? record.marks.srcdocAssignedAt - requestStart : null;
+          record.timings.requestToIframeLoadMs = record.marks.iframeLoadAt ? record.marks.iframeLoadAt - requestStart : null;
+        }
+        if (requestStart && responseAt) record.timings.requestToBodyMs = responseAt - requestStart;
+        if (responseAt && record.marks.srcdocAssignedAt) record.timings.bodyToSrcdocAssignmentMs = record.marks.srcdocAssignedAt - responseAt;
+        if (record.marks.srcdocAssignedAt && record.marks.iframeLoadAt) record.timings.srcdocToIframeLoadMs = record.marks.iframeLoadAt - record.marks.srcdocAssignedAt;
+        return now;
+      };
+      const inspectPlaybackIframe = (frame) => {
+        const doc = frame.contentDocument;
+        const win = frame.contentWindow;
+        const scriptUrls = Array.from(doc.scripts || []).map(script => script.src).filter(Boolean);
+        return {
+          documentUrl: doc.URL,
+          baseURI: doc.baseURI,
+          readyState: doc.readyState,
+          videoElement: Boolean(doc.querySelector("video")),
+          iframeElement: Boolean(doc.querySelector("iframe")),
+          artPlayer: Boolean(win.Artplayer || win.ArtPlayer || doc.querySelector(".art-video-player, .artplayer-app")),
+          jwPlayer: Boolean((typeof win.jwplayer === "function") || doc.querySelector(".jwplayer, #player, [data-jwplayer]")),
+          dashJs: Boolean(win.dashjs || scriptUrls.some(url => /dash(?:\.all)?(?:\.min)?\.js/i.test(url))),
+          hlsJs: Boolean(win.Hls || scriptUrls.some(url => /hls(?:\.min)?\.js/i.test(url))),
+          scriptCount: scriptUrls.length,
+          scriptUrls
+        };
+      };
+      const attachIframeRuntimeDiagnostics = (frame, record) => {
+        try {
+          const childWindow = frame.contentWindow;
+          if (!childWindow || typeof childWindow.addEventListener !== "function") return;
+          childWindow.addEventListener("error", event => {
+            logPlaybackDiagnostic(record, "iframe-javascript-error", {
+              message: event.message || "Iframe error event",
+              source: event.filename || "",
+              line: event.lineno || 0,
+              column: event.colno || 0,
+              error: event.error ? diagnosticError(event.error) : null
+            });
+          });
+          childWindow.addEventListener("unhandledrejection", event => {
+            logPlaybackDiagnostic(record, "iframe-unhandled-rejection", {
+              reason: event.reason instanceof Error ? diagnosticError(event.reason) : String(event.reason)
+            });
+          });
+          frame.contentDocument?.addEventListener("securitypolicyviolation", event => {
+            logPlaybackDiagnostic(record, "iframe-security-policy-violation", {
+              blockedURI: event.blockedURI || "",
+              violatedDirective: event.violatedDirective || "",
+              effectiveDirective: event.effectiveDirective || "",
+              sourceFile: event.sourceFile || "",
+              disposition: event.disposition || ""
+            });
+          });
+        } catch (err) {
+          logPlaybackDiagnostic(record, "iframe-error-observer-unavailable", { error: diagnosticError(err) });
+        }
+      };
+      const observeIframeMedia = (frame, record) => {
+        try {
+          const doc = frame.contentDocument;
+          if (!doc) return;
+          const priorObserver = playbackDiagnosticObservers.get(frame);
+          if (priorObserver) priorObserver.disconnect();
+          const bindVideos = () => {
+            doc.querySelectorAll("video").forEach(video => {
+              if (playbackDiagnosticObservedVideos.has(video)) return;
+              playbackDiagnosticObservedVideos.add(video);
+              logPlaybackDiagnostic(record, "video-element-detected", {
+                currentSrc: video.currentSrc || video.src || "",
+                baseURI: doc.baseURI,
+                readyState: video.readyState,
+                networkState: video.networkState
+              });
+              ["loadstart", "loadedmetadata", "loadeddata", "canplay", "playing", "waiting", "stalled", "suspend", "abort", "error"].forEach(type => {
+                video.addEventListener(type, () => {
+                  logPlaybackDiagnostic(record, "video-media-event", {
+                    type,
+                    currentSrc: video.currentSrc || video.src || "",
+                    currentTime: Number.isFinite(video.currentTime) ? video.currentTime : null,
+                    readyState: video.readyState,
+                    networkState: video.networkState,
+                    mediaError: video.error ? { code: video.error.code, message: video.error.message || "" } : null
+                  });
+                });
+              });
+            });
+          };
+          bindVideos();
+          if (typeof MutationObserver === "function" && doc.documentElement) {
+            const observer = new MutationObserver(bindVideos);
+            observer.observe(doc.documentElement, { childList: true, subtree: true });
+            playbackDiagnosticObservers.set(frame, observer);
+          }
+        } catch (err) {
+          logPlaybackDiagnostic(record, "iframe-media-observation-error", { error: diagnosticError(err) });
+        }
+      };
+
       const preloader = document.getElementById("player-preloader");
-      const hidePreloader = () => {
+      const hidePreloader = (record = activePlaybackDiagnostic) => {
+        logPlaybackDiagnostic(record, "hide-preloader-called");
         if (preloader) {
           preloader.style.transition = "opacity 0.25s ease";
           preloader.style.opacity = "0";
@@ -1897,6 +2202,22 @@ class MovieshubPlayer {
         if (idx < 0 || idx >= servers.length) return;
         this.currentServerIdx = idx;
         const srv = servers[idx];
+        const diagnosticRecord = {
+          serverId: srv.id || srv.name,
+          serverName: srv.name,
+          serverUrl: srv.url,
+          generatedProxyUrl: null,
+          startedAtMs: Date.now(),
+          events: [],
+          marks: {},
+          timings: {},
+          attempts: []
+        };
+        activePlaybackDiagnostic = diagnosticRecord;
+        if (playbackDiagnosticStore) playbackDiagnosticStore.records[diagnosticRecord.serverId] = diagnosticRecord;
+        logPlaybackDiagnostic(diagnosticRecord, "server-selected", { url: srv.url, autoSelected: isAuto });
+
+        try {
 
         if (this.autoSwitchTimer) {
           clearTimeout(this.autoSwitchTimer);
@@ -1935,14 +2256,35 @@ class MovieshubPlayer {
           }
 
           curIframe.onload = () => {
+            const loadAt = markPlaybackDiagnostic(diagnosticRecord, "iframeLoadAt");
+            let iframeState;
+            try {
+              iframeState = inspectPlaybackIframe(curIframe);
+            } catch (err) {
+              iframeState = { inspectionError: diagnosticError(err) };
+            }
+            logPlaybackDiagnostic(diagnosticRecord, "iframe-load", {
+              loadAt,
+              frameSrc: curIframe.getAttribute("src") || "",
+              hasSrcdoc: curIframe.hasAttribute("srcdoc"),
+              timings: { ...diagnosticRecord.timings },
+              iframe: iframeState
+            });
+            attachIframeRuntimeDiagnostics(curIframe, diagnosticRecord);
+            observeIframeMedia(curIframe, diagnosticRecord);
             if (this.autoSwitchTimer) {
               clearTimeout(this.autoSwitchTimer);
               this.autoSwitchTimer = null;
             }
-            hidePreloader();
+            hidePreloader(diagnosticRecord);
           };
 
-          curIframe.onerror = () => {
+          curIframe.onerror = event => {
+            logPlaybackDiagnostic(diagnosticRecord, "iframe-load-error", {
+              eventType: event?.type || "error",
+              frameSrc: curIframe.getAttribute("src") || "",
+              hasSrcdoc: curIframe.hasAttribute("srcdoc")
+            });
             if (this.isAutoSwitchingEnabled) {
               if (this.autoSwitchTimer) clearTimeout(this.autoSwitchTimer);
               const nextIdx = (this.currentServerIdx + 1) % servers.length;
@@ -1956,8 +2298,17 @@ class MovieshubPlayer {
           if (srv.id === "s9") {
             curIframe.removeAttribute("sandbox");
             curIframe.removeAttribute("src");
-            curIframe.srcdoc = generateMoviesdaPlayerSrcdoc(resolvedTmdbId, mtype, movie?.title || "", safeLang, movie?.year || 2026, mFileId, season, episode);
-            hidePreloader();
+            const moviesdaHtml = generateMoviesdaPlayerSrcdoc(resolvedTmdbId, mtype, movie?.title || "", safeLang, movie?.year || 2026, mFileId, season, episode);
+            try {
+              curIframe.srcdoc = moviesdaHtml;
+              markPlaybackDiagnostic(diagnosticRecord, "srcdocAssignedAt");
+              logPlaybackDiagnostic(diagnosticRecord, "srcdoc-assigned", { htmlLength: moviesdaHtml.length, timings: { ...diagnosticRecord.timings } });
+              attachIframeRuntimeDiagnostics(curIframe, diagnosticRecord);
+            } catch (err) {
+              logPlaybackDiagnostic(diagnosticRecord, "srcdoc-assignment-error", { error: diagnosticError(err) });
+              throw err;
+            }
+            hidePreloader(diagnosticRecord);
             return;
           }
 
@@ -1968,39 +2319,65 @@ class MovieshubPlayer {
 
             const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
             const timeoutId = controller ? setTimeout(() => controller.abort(), 7000) : null;
+            diagnosticRecord.marks.serverRequestStartedAt = Date.now();
+            logPlaybackDiagnostic(diagnosticRecord, "server-request-start", { url: srv.url });
 
             let streamRequest;
             try {
               streamRequest = fetch(srv.url, controller ? { signal: controller.signal } : {});
             } catch (err) {
+              logPlaybackDiagnostic(diagnosticRecord, "server-fetch-synchronous-error", { error: diagnosticError(err) });
               streamRequest = Promise.reject(err);
             }
 
             streamRequest
               .then(res => {
+                const responseAt = markPlaybackDiagnostic(diagnosticRecord, "serverResponseAt");
+                logPlaybackDiagnostic(diagnosticRecord, "server-http-response", {
+                  status: res.status,
+                  ok: res.ok,
+                  contentLengthHeader: res.headers?.get("content-length") || null,
+                  responseElapsedMs: responseAt - (diagnosticRecord.marks.serverRequestStartedAt || responseAt)
+                });
                 if (!res.ok) throw new Error("HTTP " + res.status);
                 return res.text();
               })
               .then(html => {
                 if (timeoutId) clearTimeout(timeoutId);
+                markPlaybackDiagnostic(diagnosticRecord, "serverBodyReceivedAt");
+                logPlaybackDiagnostic(diagnosticRecord, "server-html-received", {
+                  contentLength: html?.length || 0,
+                  empty: !html,
+                  extractedDashManifestUrl: (html || "").match(/https?:\\?\/\\?\/[^"'\s<>]*(?:mpd\.pro21\.shop|\.mpd(?:[?#][^"'\s<>]*)?)[^"'\s<>]*/i)?.[0]?.replace(/\\\//g, "/") || null
+                });
                 if (html && html.includes("<") && !html.includes("Stream Proxy error") && !html.includes("Not Found") && !html.includes("Unauthorised") && (html.includes("artplayer") || html.includes("<video") || html.includes("<iframe"))) {
                   curIframe.removeAttribute("src");
-                  curIframe.srcdoc = html;
-                  hidePreloader();
+                  try {
+                    curIframe.srcdoc = html;
+                    markPlaybackDiagnostic(diagnosticRecord, "srcdocAssignedAt");
+                    logPlaybackDiagnostic(diagnosticRecord, "srcdoc-assigned", { htmlLength: html.length, timings: { ...diagnosticRecord.timings } });
+                    attachIframeRuntimeDiagnostics(curIframe, diagnosticRecord);
+                  } catch (err) {
+                    logPlaybackDiagnostic(diagnosticRecord, "srcdoc-assignment-error", { error: diagnosticError(err) });
+                    throw err;
+                  }
+                  hidePreloader(diagnosticRecord);
                 } else {
                   throw new Error("Invalid stream proxy response");
                 }
               })
               .catch(err => {
                 if (timeoutId) clearTimeout(timeoutId);
+                logPlaybackDiagnostic(diagnosticRecord, "server-loading-error", { error: diagnosticError(err) });
                 console.warn("[Movieshub] Server 1 fetch failed, falling back to clean upstream:", err);
                 const instantStreamUrl = mtype === "tv"
                   ? `https://vidlink.pro/tv/${resolvedTmdbId}/${season}/${episode}?primaryColor=e50914&autoplay=true`
                   : `https://vidlink.pro/movie/${resolvedTmdbId}?primaryColor=e50914&autoplay=true`;
+                logPlaybackDiagnostic(diagnosticRecord, "server-1-existing-fallback", { fallbackUrl: instantStreamUrl });
                 curIframe.removeAttribute("srcdoc");
                 if (curIframe.removeAttribute) curIframe.removeAttribute("sandbox");
                 curIframe.src = instantStreamUrl;
-                hidePreloader();
+                hidePreloader(diagnosticRecord);
               });
             return;
           }
@@ -2009,27 +2386,63 @@ class MovieshubPlayer {
           if (curIframe.removeAttribute) curIframe.removeAttribute("sandbox");
           curIframe.src = "about:blank";
 
+          // Direct in-house server routes (e.g. Rivo, DramaHQ, native MP4/HLS) load directly without proxy recursion
+          if (srv.directLocal || String(srv.url || "").startsWith(`${pfx}/stream/`) || String(srv.url || "").startsWith("/stream/") || String(srv.url || "").endsWith(".html") || String(srv.url || "").includes("/moviesda.html")) {
+            logPlaybackDiagnostic(diagnosticRecord, "direct-local-navigation-start", { url: srv.url });
+            curIframe.src = srv.url;
+            hidePreloader(diagnosticRecord);
+            return;
+          }
+
           const proxyUrl = `${pfx}/stream/embed/proxy?url=${encodeURIComponent(srv.url)}`;
+          diagnosticRecord.generatedProxyUrl = proxyUrl;
+          logPlaybackDiagnostic(diagnosticRecord, "proxy-url-generated", { proxyUrl });
           const fetchProxyHtml = (isRetry = false) => {
             const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
             const timeoutId = ctrl ? setTimeout(() => ctrl.abort(), 5500) : null;
+            const attempt = { number: diagnosticRecord.attempts.length + 1, startedAtMs: Date.now(), proxyUrl };
+            diagnosticRecord.attempts.push(attempt);
+            if (!diagnosticRecord.marks.proxyRequestStartedAt) diagnosticRecord.marks.proxyRequestStartedAt = attempt.startedAtMs;
+            logPlaybackDiagnostic(diagnosticRecord, "proxy-request-start", { attempt: attempt.number, proxyUrl });
             let request;
 
             try {
               request = fetch(proxyUrl, ctrl ? { signal: ctrl.signal } : {});
             } catch (err) {
               if (timeoutId) clearTimeout(timeoutId);
+              logPlaybackDiagnostic(diagnosticRecord, "proxy-fetch-synchronous-error", { attempt: attempt.number, error: diagnosticError(err) });
               if (!isRetry) return fetchProxyHtml(true);
               return Promise.reject(err);
             }
 
             return request
               .then(res => {
+                attempt.responseAtMs = markPlaybackDiagnostic(diagnosticRecord, "proxyResponseAt");
+                attempt.status = res.status;
+                attempt.ok = res.ok;
+                attempt.contentLengthHeader = res.headers?.get("content-length") || null;
+                logPlaybackDiagnostic(diagnosticRecord, "proxy-http-response", {
+                  attempt: attempt.number,
+                  status: res.status,
+                  ok: res.ok,
+                  contentLengthHeader: attempt.contentLengthHeader,
+                  requestToResponseMs: attempt.responseAtMs - attempt.startedAtMs
+                });
                 if (!res.ok) throw new Error("Proxy HTTP " + res.status);
                 return res.text();
               })
               .then(cleanHtml => {
                 if (timeoutId) clearTimeout(timeoutId);
+                attempt.bodyAtMs = markPlaybackDiagnostic(diagnosticRecord, "proxyBodyReceivedAt");
+                attempt.bodyLength = cleanHtml?.length || 0;
+                attempt.empty = !cleanHtml;
+                logPlaybackDiagnostic(diagnosticRecord, "proxy-html-received", {
+                  attempt: attempt.number,
+                  contentLengthHeader: attempt.contentLengthHeader,
+                  bodyLength: attempt.bodyLength,
+                  empty: attempt.empty,
+                  requestToBodyMs: attempt.bodyAtMs - attempt.startedAtMs
+                });
                 if (cleanHtml && cleanHtml.includes("<") && !cleanHtml.includes("Server busy") && !cleanHtml.includes("Stream timeout")) {
                   return cleanHtml;
                 }
@@ -2037,6 +2450,8 @@ class MovieshubPlayer {
               })
               .catch(err => {
                 if (timeoutId) clearTimeout(timeoutId);
+                attempt.error = diagnosticError(err);
+                logPlaybackDiagnostic(diagnosticRecord, "proxy-request-error", { attempt: attempt.number, error: attempt.error });
                 if (!isRetry) return fetchProxyHtml(true);
                 throw err;
               });
@@ -2044,14 +2459,37 @@ class MovieshubPlayer {
 
           fetchProxyHtml()
             .then(cleanHtml => {
-              curIframe.removeAttribute("src");
-              curIframe.srcdoc = cleanHtml;
-              hidePreloader();
+              curIframe.removeAttribute("srcdoc");
+              try {
+                logPlaybackDiagnostic(diagnosticRecord, "proxy-document-navigation-start", {
+                  proxyUrl,
+                  validatedHtmlLength: cleanHtml.length
+                });
+                curIframe.src = proxyUrl;
+                markPlaybackDiagnostic(diagnosticRecord, "proxyDocumentNavigationStartedAt");
+                logPlaybackDiagnostic(diagnosticRecord, "proxy-document-navigation-assigned", {
+                  proxyUrl,
+                  timings: { ...diagnosticRecord.timings }
+                });
+              } catch (err) {
+                logPlaybackDiagnostic(diagnosticRecord, "proxy-document-navigation-error", { error: diagnosticError(err) });
+                throw err;
+              }
             })
-            .catch(() => {
+            .catch(err => {
+              logPlaybackDiagnostic(diagnosticRecord, "proxy-playback-error", { error: diagnosticError(err) });
               curIframe.removeAttribute("src");
-              curIframe.srcdoc = `<!DOCTYPE html><html><body style="margin:0;background:#000;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;padding:24px;box-sizing:border-box;"><div>Unable to load this stream through the playback proxy. Please try another server.</div></body></html>`;
-              hidePreloader();
+              const errorHtml = `<!DOCTYPE html><html><body style="margin:0;background:#000;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;padding:24px;box-sizing:border-box;"><div>Unable to load this stream through the playback proxy. Please try another server.</div></body></html>`;
+              try {
+                curIframe.srcdoc = errorHtml;
+                markPlaybackDiagnostic(diagnosticRecord, "srcdocAssignedAt");
+                logPlaybackDiagnostic(diagnosticRecord, "srcdoc-assigned-error-page", { htmlLength: errorHtml.length });
+                attachIframeRuntimeDiagnostics(curIframe, diagnosticRecord);
+              } catch (assignmentErr) {
+                logPlaybackDiagnostic(diagnosticRecord, "srcdoc-assignment-error", { error: diagnosticError(assignmentErr) });
+                throw assignmentErr;
+              }
+              hidePreloader(diagnosticRecord);
             });
         }
 
@@ -2062,6 +2500,10 @@ class MovieshubPlayer {
             if (window.showToast) window.showToast(`Server ${this.currentServerIdx + 1} slow. Auto-switching to Server ${nextIdx + 1}...`);
             loadServer(nextIdx, true);
           }, 20000);
+        }
+        } catch (err) {
+          logPlaybackDiagnostic(diagnosticRecord, "load-server-synchronous-error", { error: diagnosticError(err) });
+          throw err;
         }
       };
 
@@ -2131,20 +2573,8 @@ class MovieshubPlayer {
       const streamFsBtn = document.getElementById("streamFsBtn");
       if (streamFsBtn) {
         streamFsBtn.addEventListener("click", () => {
-          const container = document.getElementById("playerStreamFrameContainer") || this.modal;
-          if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-            if (container.requestFullscreen) {
-              container.requestFullscreen().catch(() => {
-                if (this.modal && this.modal.requestFullscreen) this.modal.requestFullscreen().catch(() => {});
-              });
-            } else if (container.webkitRequestFullscreen) {
-              container.webkitRequestFullscreen();
-            } else if (this.modal && this.modal.requestFullscreen) {
-              this.modal.requestFullscreen().catch(() => {});
-            }
-          } else {
-            if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
-            else if (document.webkitExitFullscreen) document.webkitExitFullscreen().catch(() => {});
+          if (typeof this.toggleFullscreen === "function") {
+            this.toggleFullscreen();
           }
         });
       }
@@ -2367,6 +2797,9 @@ class MovieshubPlayer {
           trailerWrap.innerHTML = `
             <div style="width: 100%; height: 100%; position: relative; background: #000; display: flex; flex-direction: column;">
               <div style="position: absolute; top: 12px; right: 16px; z-index: 10; display: flex; align-items: center; gap: 8px;">
+                <button type="button" id="trailerFsBtn" title="Toggle Fullscreen (F)" style="background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); color: #fff; font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.2); cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                  <span>⛶ Fullscreen (F)</span>
+                </button>
                 <a href="${ytWatchUrl}" target="_blank" rel="noopener noreferrer" style="background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); color: #fff; text-decoration: none; font-size: 11px; font-weight: 600; padding: 6px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.2); display: flex; align-items: center; gap: 5px; transition: all 0.2s;" onmouseover="this.style.background='rgba(229,9,20,0.8)'" onmouseout="this.style.background='rgba(0,0,0,0.7)'">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
                   <span>Open in YouTube</span>
@@ -2381,6 +2814,12 @@ class MovieshubPlayer {
               ></iframe>
             </div>
           `;
+          const trFsBtn = document.getElementById("trailerFsBtn");
+          if (trFsBtn) {
+            trFsBtn.addEventListener("click", () => {
+              if (typeof this.toggleFullscreen === "function") this.toggleFullscreen();
+            });
+          }
         };
 
         const renderTrailerFallback = () => {

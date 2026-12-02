@@ -8,6 +8,15 @@
   --text-dim: #71717a;
   --border-subtle: rgba(255, 255, 255, 0.1);
   --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --wcx-bg: #050508;
+  --wcx-surface: rgba(16, 17, 23, 0.84);
+  --wcx-surface-solid: #0c0d12;
+  --wcx-border: rgba(255, 255, 255, 0.1);
+  --wcx-border-hover: rgba(255, 255, 255, 0.24);
+  --wcx-accent: #ffffff;
+  --wcx-green: #22c55e;
+  --wcx-red: #e50914;
+  --imdb-gold: #f5c518;
 }
 
 * {
@@ -5200,19 +5209,9 @@ body {
 }
 
 /* ================================================================
-   WATCHED.CX ULTRA-CLEAN DARK GLASS UI UPGRADE (v20261128_wcx)
+   WATCHED.CX ULTRA-CLEAN DARK GLASS UI UPGRADE (v20261202_mh)
    Zero Ads • Zero Redirections • Zero Sandbox • Ambient Obsidian
 ================================================================ */
-:root {
-  --wcx-bg: #050508;
-  --wcx-surface: rgba(16, 17, 23, 0.84);
-  --wcx-surface-solid: #0c0d12;
-  --wcx-border: rgba(255, 255, 255, 0.1);
-  --wcx-border-hover: rgba(255, 255, 255, 0.24);
-  --wcx-accent: #ffffff;
-  --wcx-green: #22c55e;
-  --wcx-red: #e50914;
-}
 
 body {
   background: radial-gradient(circle at 50% -10%, rgba(229, 9, 20, 0.14), transparent 46%), #050508 !important;
@@ -5725,4 +5724,387 @@ body {
     justify-content: flex-start !important;
   }
 }
+
+/* ================================================================
+   MODERN UI ENHANCEMENTS: GENRE PILLS, IMDB BADGES, DOWNLOADS & FULLSCREEN
+================================================================ */
+.genre-pills-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4% 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.genre-pills-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.genre-pill {
+  flex: 0 0 auto;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  backdrop-filter: blur(10px);
+}
+.genre-pill:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.genre-pill.active {
+  background: linear-gradient(135deg, #e50914 0%, #b91c1c 100%);
+  color: #ffffff;
+  border-color: rgba(229, 9, 20, 0.65);
+  box-shadow: 0 4px 14px rgba(229, 9, 20, 0.35);
+}
+
+.imdb-icon,
+.imdb-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5c518;
+  color: #000000;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  border-radius: 4px;
+  line-height: 1;
+}
+.imdb-icon {
+  font-size: 11px;
+  padding: 3px 6px;
+}
+.imdb-mini {
+  font-size: 9px;
+  padding: 2px 4px;
+  margin-right: 3px;
+}
+
+.btn-cine-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border-radius: 9999px;
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: all 0.2s ease;
+}
+.btn-cine-download:hover {
+  background: #22c55e;
+  color: #050508;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(34, 197, 94, 0.35);
+}
+
+.livetv-fs-btn,
+.sports-fs-btn {
+  cursor: pointer;
+  font-weight: 700 !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+.livetv-fs-btn:hover,
+.sports-fs-btn:hover {
+  background: #e50914 !important;
+  color: #ffffff !important;
+  border-color: #e50914 !important;
+}
+
+.movie-card {
+  border-radius: 14px;
+  background: rgba(16, 17, 23, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.movie-card:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+}
+
+#playerStreamFrameContainer:fullscreen,
+#player-screen-wrap:fullscreen,
+#livetvPlayerContainer:fullscreen,
+#sportsModalVideoWrap:fullscreen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  background: #000000 !important;
+}
+#livetvPlayerContainer:fullscreen .livetv-screen {
+  height: calc(100vh - 60px) !important;
+}
+#playerStreamFrameContainer:-webkit-full-screen,
+#player-screen-wrap:-webkit-full-screen,
+#livetvPlayerContainer:-webkit-full-screen,
+#sportsModalVideoWrap:-webkit-full-screen {
+  width: 100vw !important;
+  height: 100vh !important;
+  background: #000000 !important;
+}
+
+/* ================================================================
+   UNIVERSAL RESPONSIVE & MODERN GLASS UI (ALL DEVICES)
+   Mobile (320px-640px) • Tablet (641px-1024px) • Desktop • 4K / TV
+================================================================ */
+
+/* Dynamic viewport height for mobile browser chrome */
+.player-modal,
+.player-container {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* Keyboard / TV D-Pad Focus Accessibility */
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible,
+.movie-card:focus-visible {
+  outline: 2px solid #e50914 !important;
+  outline-offset: 2px !important;
+}
+
+/* Modern Fluid Hero & Surface Polish */
+.hero-billboard.cinecat-hero {
+  position: relative;
+  min-height: clamp(410px, 64vh, 640px);
+  height: auto;
+  padding: clamp(78px, 10vh, 110px) clamp(16px, 4vw, 56px) clamp(44px, 6vh, 64px);
+  background-position: center 20%;
+}
+
+.cine-hero-title {
+  font-size: clamp(26px, 4.2vw, 52px) !important;
+  letter-spacing: -0.02em;
+  text-shadow: 0 8px 30px rgba(0, 0, 0, 0.75);
+}
+
+.cine-hero-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-cine-play {
+  box-shadow: 0 10px 28px rgba(255, 255, 255, 0.16);
+}
+
+.btn-cine-info,
+.btn-cine-icon {
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Modern Glass Detail & Download Modals */
+.modal-box,
+.download-modal-content,
+.sports-modal-box {
+  background: linear-gradient(165deg, rgba(20, 19, 31, 0.96) 0%, rgba(10, 10, 16, 0.98) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85) !important;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+/* Responsive Language & Genre Strip */
+.lang-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.lang-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.lang-pills::-webkit-scrollbar {
+  display: none;
+}
+
+/* Responsive Cards Grid */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 16px;
+}
+
+/* Tablet Breakpoint (<= 1024px) */
+@media (max-width: 1024px) {
+  .cards-grid {
+    grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
+    gap: 14px;
+  }
+  .movies-catalog-grid {
+    grid-template-columns: repeat(auto-fill, minmax(154px, 1fr)) !important;
+    gap: 14px !important;
+  }
+  .livetv-page-wrapper {
+    grid-template-columns: 1fr !important;
+    flex-direction: column !important;
+  }
+  .livetv-sidebar {
+    max-height: 360px !important;
+    width: 100% !important;
+  }
+  .modal-body {
+    flex-direction: column !important;
+    gap: 16px !important;
+  }
+}
+
+/* Mobile Breakpoint (<= 640px) */
+@media (max-width: 640px) {
+  .hero-billboard.cinecat-hero {
+    min-height: 410px;
+    padding: 76px 14px 48px !important;
+  }
+  .hero-arrow {
+    display: none !important;
+  }
+  .hero-indicators {
+    right: 14px !important;
+    bottom: 14px !important;
+    gap: 5px !important;
+  }
+  .hero-dot {
+    width: 14px !important;
+  }
+  .hero-dot.active {
+    width: 26px !important;
+  }
+  .cine-hero-synopsis {
+    font-size: 13px !important;
+    -webkit-line-clamp: 2 !important;
+    margin-bottom: 14px !important;
+  }
+  .cine-hero-buttons {
+    gap: 8px !important;
+  }
+  .btn-cine-play,
+  .btn-cine-info,
+  .btn-cine-download {
+    padding: 9px 14px !important;
+    font-size: 12.5px !important;
+  }
+  .lang-heading {
+    display: none;
+  }
+  .genre-pills-bar {
+    padding: 8px 12px 4px;
+    gap: 6px;
+  }
+  .genre-pill {
+    padding: 5px 12px;
+    font-size: 11.5px;
+  }
+  .wcx-section-banner {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+    padding: 16px !important;
+  }
+  .cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .movies-catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .movie-card {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .cards-carousel .movie-card {
+    flex: 0 0 144px !important;
+    width: 144px !important;
+  }
+  .cards-carousel .card-media {
+    height: 205px !important;
+  }
+  .modal-box {
+    width: 96vw !important;
+    max-height: 92dvh !important;
+    border-radius: 16px !important;
+  }
+  .modal-banner {
+    min-height: 240px !important;
+    padding: 18px !important;
+  }
+  .modal-banner-btns {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  .sports-modal-box {
+    width: 98vw !important;
+    height: auto !important;
+    max-height: 92dvh !important;
+    border-radius: 14px !important;
+  }
+  .livetv-screen {
+    height: 240px !important;
+    min-height: 220px !important;
+  }
+}
+
+/* Touch Devices: keep card download & info actions reachable without hover */
+@media (hover: none) {
+  .card-media-overlay {
+    opacity: 1 !important;
+    background: linear-gradient(to top, rgba(5, 5, 8, 0.85) 0%, transparent 45%) !important;
+    align-items: flex-end !important;
+    padding: 8px !important;
+    pointer-events: none;
+  }
+  .card-actions {
+    pointer-events: auto;
+    gap: 6px !important;
+  }
+  .card-btn-play,
+  .card-btn-download,
+  .card-btn-list,
+  .card-btn-info {
+    width: 30px !important;
+    height: 30px !important;
+  }
+}
+
+/* Large Desktop / Ultra-Wide / Smart TV (>= 1600px) */
+@media (min-width: 1600px) {
+  .main-content-area,
+  .lang-container,
+  .genre-pills-bar {
+    max-width: 1760px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .cards-grid,
+  .movies-catalog-grid {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)) !important;
+    gap: 20px !important;
+  }
+}
+
 

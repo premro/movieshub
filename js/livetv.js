@@ -1037,8 +1037,23 @@ class MovieshubLiveTV {
   async loadTataPlayChannels(force = false) {
     if (typeof window === "undefined" || !window.fetch) return;
     const pfx = window.API_PREFIX || "";
-    const merged = [...INITIAL_TATAPLAY_CHANNELS];
-    const seenIds = new Set(merged.map(c => c.id));
+    const merged = [];
+    const seenIds = new Set();
+    const seenNames = new Set();
+    const seenUrls = new Set();
+    const normChannelName = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const tryPushChannel = (ch) => {
+      if (!ch || !ch.id) return false;
+      const nKey = normChannelName(ch.name);
+      const uKey = String(ch.streamUrl || "").trim();
+      if (seenIds.has(ch.id) || (nKey && seenNames.has(nKey)) || (uKey && seenUrls.has(uKey))) return false;
+      seenIds.add(ch.id);
+      if (nKey) seenNames.add(nKey);
+      if (uKey) seenUrls.add(uKey);
+      merged.push(ch);
+      return true;
+    };
+    INITIAL_TATAPLAY_CHANNELS.forEach(tryPushChannel);
     const isBrokenFeed = (u) => {
       const s = String(u || "");
       return !s || s.includes("d2o8pibksxtln6.cloudfront.net") || s.includes("bpprod5catchup.akamaized.net") || s.includes("bpprod");
@@ -1051,10 +1066,7 @@ class MovieshubLiveTV {
         const apiChannels = Array.isArray(apiData?.channels) ? apiData.channels : [];
         for (const ch of apiChannels) {
           if (!ch || !ch.id || isBrokenFeed(ch.streamUrl)) continue;
-          if (!seenIds.has(ch.id)) {
-            seenIds.add(ch.id);
-            merged.push(ch);
-          }
+          tryPushChannel(ch);
         }
         this.lastSyncAt = Date.now();
       }
@@ -1069,10 +1081,7 @@ class MovieshubLiveTV {
         if (Array.isArray(fullDataset) && fullDataset.length > 0) {
           for (const ch of fullDataset) {
             if (!ch || !ch.id || isBrokenFeed(ch.streamUrl)) continue;
-            if (!seenIds.has(ch.id)) {
-              seenIds.add(ch.id);
-              merged.push(ch);
-            }
+            tryPushChannel(ch);
           }
         }
       }
@@ -1220,7 +1229,7 @@ class MovieshubLiveTV {
     container.innerHTML = `
       <div class="livetv-page-wrapper">
         <!-- Player Container -->
-        <div class="livetv-player-container">
+        <div class="livetv-player-container" id="livetvPlayerContainer">
           <div class="livetv-player-header" id="livetvPlayerHeader">
             <div class="livetv-header-info">
               <button class="livetv-back-btn" id="livetvBackBtn" title="Back to Movieshub">
@@ -1241,6 +1250,7 @@ class MovieshubLiveTV {
               <select id="livetvAudioSelect" class="livetv-stream-select" title="Audio Track" style="display:none;">
                 <option value="-1">Default Audio</option>
               </select>
+              <button type="button" id="livetvFullscreenBtn" class="livetv-stream-select livetv-fs-btn" title="Fullscreen (F)">⛶ Fullscreen</button>
             </div>
           </div>
 
@@ -1472,6 +1482,43 @@ class MovieshubLiveTV {
     };
     if (backBtn) backBtn.addEventListener("click", goBack);
     if (floatingBackBtn) floatingBackBtn.addEventListener("click", goBack);
+
+    const toggleLiveTvFullscreen = () => {
+      const container = document.getElementById("livetvPlayerContainer") || document.querySelector(".livetv-player-container");
+      if (!container) return;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (container.requestFullscreen) container.requestFullscreen().catch(() => {});
+        else if (container.webkitRequestFullscreen) container.webkitRequestFullscreen();
+      } else {
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      }
+    };
+    const fsBtn = document.getElementById("livetvFullscreenBtn");
+    if (fsBtn) fsBtn.addEventListener("click", toggleLiveTvFullscreen);
+
+    if (!this._liveTvFsBound && typeof window !== "undefined") {
+      this._liveTvFsBound = true;
+      window.addEventListener("keydown", (e) => {
+        if (!window.movieshubApp || window.movieshubApp.activeView !== "livetv") return;
+        const playerModal = document.getElementById("movieshub-player-modal");
+        if (playerModal && !playerModal.classList.contains("hidden")) return;
+        const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        if (e.key === "f" || e.key === "F") {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleLiveTvFullscreen();
+        }
+      });
+      window.addEventListener("message", (e) => {
+        if (e.origin && e.origin !== window.location.origin && e.origin !== "null") return;
+        if (!window.movieshubApp || window.movieshubApp.activeView !== "livetv") return;
+        if (e.data && e.data.type === "player:fullscreen_toggle") {
+          toggleLiveTvFullscreen();
+        }
+      });
+    }
 
     const syncTvBtn = document.getElementById("livetvSyncBtn");
     if (syncTvBtn) {

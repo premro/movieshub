@@ -183,7 +183,7 @@ class MovieshubApp {
 
     // 5. Fallback reconstruction from DOM card element if present
     if (fallbackCard) {
-      const titleEl = fallbackCard.querySelector(".card-title");
+      const titleEl = fallbackCard.querySelector(".card-title-permanent, .card-title");
       const title = titleEl ? titleEl.textContent.trim() : (fallbackCard.querySelector(".card-img")?.getAttribute("alt") || "Movie");
       const poster = fallbackCard.querySelector(".card-img")?.getAttribute("src") || "";
       const lang = fallbackCard.querySelector(".card-lang-badge")?.textContent || "Tamil";
@@ -203,6 +203,66 @@ class MovieshubApp {
     }
 
     return null;
+  }
+
+  categorizeMovie(m) {
+    if (!m || typeof m !== "object") return m;
+    const GENRE_ID_MAP = {
+      28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy", 80: "Crime",
+      99: "Documentary", 18: "Drama", 10751: "Family", 14: "Fantasy", 36: "History",
+      27: "Horror", 10402: "Music", 9648: "Mystery", 10749: "Romance", 878: "Sci-Fi",
+      53: "Thriller", 10752: "War", 37: "Western", 10759: "Action", 10765: "Sci-Fi"
+    };
+    const genres = new Set(Array.isArray(m.genres) ? m.genres.filter(Boolean) : []);
+    if (Array.isArray(m.genre_ids)) {
+      m.genre_ids.forEach(gid => { if (GENRE_ID_MAP[gid]) genres.add(GENRE_ID_MAP[gid]); });
+    }
+    const text = `${m.title || ""} ${m.overview || ""}`.toLowerCase();
+    if (genres.size === 0) {
+      if (/\b(war|action|fight|spy|agent|operation|police|cop|gangster|mafia|jailer|assassin)\b/i.test(text)) genres.add("Action");
+      if (/\b(murder|crime|heist|detective|investigation|cartel|syndicate)\b/i.test(text)) genres.add("Crime");
+      if (/\b(thriller|mystery|killer|suspense|hostage|missing)\b/i.test(text)) genres.add("Thriller");
+      if (/\b(comedy|hilarious|funny|laugh|school|college|friends)\b/i.test(text)) genres.add("Comedy");
+      if (/\b(love|romance|romantic|marriage|wedding|heart)\b/i.test(text)) genres.add("Romance");
+      if (/\b(ghost|haunted|curse|evil|horror|madness|demon|occult)\b/i.test(text)) genres.add("Horror");
+      if (/\b(space|galaxy|future|alien|sci-fi|time travel|robot|2898)\b/i.test(text)) genres.add("Sci-Fi");
+      if (/\b(biography|biopic|true story|major)\b/i.test(text)) genres.add("Biography");
+      if (genres.size === 0) genres.add("Drama");
+    }
+    m.genres = Array.from(genres);
+    if (!m.mediaType) {
+      m.mediaType = (m.isTv || m.isAnime || (m.genres.includes("Animation") && (m.seasons || m.episodes))) ? "tv" : "movie";
+    }
+    return m;
+  }
+
+  dedupeMovies(list) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Map();
+    const out = [];
+    for (const raw of list) {
+      if (!raw || !raw.title) continue;
+      const m = this.categorizeMovie(raw);
+      const tmdbKey = (m.tmdbId && Number(m.tmdbId) > 0) ? `tmdb:${m.tmdbId}` : "";
+      const imdbKey = (m.imdbId && String(m.imdbId).startsWith("tt")) ? `imdb:${String(m.imdbId).toLowerCase()}` : "";
+      const titleKey = `${String(m.title).toLowerCase().replace(/[^a-z0-9]/g, "")}::${m.year || ""}`;
+      const matchKey = [tmdbKey, imdbKey, titleKey].find(k => k && seen.has(k));
+      if (matchKey) {
+        const ex = seen.get(matchKey);
+        if (m.imdbId && !ex.imdbId) ex.imdbId = m.imdbId;
+        if (m.imdbRating && !ex.imdbRating) ex.imdbRating = m.imdbRating;
+        if (m.moviesdaFileId && !ex.moviesdaFileId) ex.moviesdaFileId = m.moviesdaFileId;
+        if (typeof m.rating === "number" && (typeof ex.rating !== "number" || m.rating > ex.rating)) ex.rating = m.rating;
+        if (Array.isArray(m.genres) && m.genres.length > (ex.genres || []).length) ex.genres = m.genres;
+        continue;
+      }
+      if (tmdbKey) seen.set(tmdbKey, m);
+      if (imdbKey) seen.set(imdbKey, m);
+      if (titleKey) seen.set(titleKey, m);
+      seen.set(m.id || titleKey, m);
+      out.push(m);
+    }
+    return out;
   }
 
   /* ================= 2-HOUR DASHBOARD SYNC ================= */
@@ -229,11 +289,14 @@ class MovieshubApp {
 
         const mergeMovie = (m) => {
           if (!m || !m.title) return;
+          this.categorizeMovie(m);
           this.registerMovie(m);
+          const normTitle = String(m.title).toLowerCase().replace(/[^a-z0-9]/g, "");
           const existing = this.catalog.find(c => 
             (c.tmdbId && m.tmdbId && String(c.tmdbId) === String(m.tmdbId)) ||
+            (c.imdbId && m.imdbId && String(c.imdbId).toLowerCase() === String(m.imdbId).toLowerCase()) ||
             (c.id && m.id && c.id === m.id) ||
-            (c.title && m.title && c.title.toLowerCase() === m.title.toLowerCase())
+            (c.title && m.title && String(c.title).toLowerCase().replace(/[^a-z0-9]/g, "") === normTitle && (!c.year || !m.year || c.year === m.year))
           );
           if (!existing) {
             this.catalog.unshift(m);
@@ -242,6 +305,8 @@ class MovieshubApp {
             if (m.rating && (typeof m.rating === "number" || m.rating === "NEW")) {
               existing.rating = m.rating;
             }
+            if (m.imdbId && !existing.imdbId) existing.imdbId = m.imdbId;
+            if (m.imdbRating && !existing.imdbRating) existing.imdbRating = m.imdbRating;
             if (m.year && m.year > (existing.year || 0)) existing.year = m.year;
             if (m.match) existing.match = m.match;
             if (m.moviesdaFileId) existing.moviesdaFileId = m.moviesdaFileId;
@@ -249,7 +314,7 @@ class MovieshubApp {
             if (m.platformBadge) existing.platformBadge = m.platformBadge;
             if (typeof m.isTheatrePrint === "boolean") existing.isTheatrePrint = m.isTheatrePrint;
             if (m.overview && m.overview.length > (existing.overview || "").length) existing.overview = m.overview;
-            if (Array.isArray(m.genres) && m.genres.length > 0) existing.genres = m.genres;
+            if (Array.isArray(m.genres) && m.genres.length > 0) existing.genres = Array.from(new Set([...(existing.genres || []), ...m.genres]));
             if (m.backdrop && (!existing.backdrop || existing.backdrop.includes("/api/poster"))) existing.backdrop = m.backdrop;
             if (m.poster && (!existing.poster || existing.poster.includes("/api/poster"))) existing.poster = m.poster;
           }
@@ -279,6 +344,26 @@ class MovieshubApp {
 
         if (!hasAllLanguages) {
           await this.syncClientSideLiveReleases(mergeMovie);
+        }
+
+        // Guarantee zero movie duplication & complete genre auto-classification
+        this.catalog = this.dedupeMovies(this.catalog);
+        this.catalog.forEach(m => this.registerMovie(m));
+
+        // Daily IMDb synchronization check for newly released movies & fresh IMDb ratings
+        const ONE_DAY = 24 * 60 * 60 * 1000;
+        if (!data.imdb_synced_at || (Date.now() - Number(data.imdb_synced_at) > ONE_DAY)) {
+          fetch(`${pfx}/api/dashboard?refresh=1&imdb=1&t=${Date.now()}`, { cache: "no-store" })
+            .then(r => r.ok ? r.json() : null)
+            .then(fresh => {
+              if (fresh && Array.isArray(fresh.latest_six)) {
+                fresh.latest_six.forEach(mergeMovie);
+                (fresh.all || []).forEach(mergeMovie);
+                this.catalog = this.dedupeMovies(this.catalog);
+                if (this.searchEngine) this.searchEngine.catalog = this.catalog;
+              }
+            })
+            .catch(() => {});
         }
 
         if (this.searchEngine) {
@@ -595,14 +680,48 @@ class MovieshubApp {
           </div>
         </div>
 
+        <div id="download-live-mirrors" class="download-live-mirrors" style="margin:12px 0 4px;">
+          <div style="font-size:11px;color:#9ca3af;margin-bottom:6px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">Live Multi-Server Download Mirrors (7Movies / Moviesda / Direct)</div>
+          <div id="download-live-mirrors-list" style="display:flex;flex-wrap:wrap;gap:8px;">
+            <span style="font-size:12px;color:#71717a;">Resolving direct mirrors...</span>
+          </div>
+        </div>
+
         <div class="download-footer">
-          <span style="color:#22c55e;font-size:12px;font-weight:700;">Download links may redirect to an external file host</span>
+          <span style="color:#22c55e;font-size:12px;font-weight:700;">Direct multi-server download • Zero ads • Built-in fast mirrors</span>
           <span style="color:#aaa;font-size:12px;">Created by <strong>Prem</strong></span>
         </div>
       </div>
     `;
 
     modal.classList.remove("hidden");
+
+    const pfxMirrors = (typeof window !== "undefined" && window.API_PREFIX) || "";
+    const rawIdForMirrors = movie.tmdbId || String(movie.id || "").replace(/^(tmdb|netmirror)-/, "");
+    const fidQuery = movie.moviesdaFileId ? `&file_id=${encodeURIComponent(movie.moviesdaFileId)}` : "";
+    if (typeof fetch === "function") {
+      fetch(`${pfxMirrors}/api/download/links?id=${encodeURIComponent(rawIdForMirrors)}&title=${encodeURIComponent(movie.title || "")}&type=${encodeURIComponent(movie.mediaType || "movie")}${fidQuery}`)
+        .then(r => r.ok ? r.json() : null)
+        .then(d => {
+          const listEl = document.getElementById("download-live-mirrors-list");
+          if (!listEl) return;
+          const links = Array.isArray(d?.links) ? d.links : [];
+          if (links.length === 0) {
+            listEl.innerHTML = `<span style="font-size:12px;color:#9ca3af;">Use any quality option above for instant direct download.</span>`;
+            return;
+          }
+          listEl.innerHTML = links.map(l => `
+            <a href="${l.url}" download="${(movie.title || "Movie").replace(/["<>]/g, "")} (${movie.year || 2026}) - ${l.quality || "HD"}.mp4" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.38);color:#4ade80;font-size:12px;font-weight:700;text-decoration:none;">
+              <span>⬇ ${l.label}</span>
+              <span style="opacity:0.75;font-size:11px;">(${l.quality || "HD"})</span>
+            </a>
+          `).join("");
+        })
+        .catch(() => {
+          const listEl = document.getElementById("download-live-mirrors-list");
+          if (listEl) listEl.innerHTML = `<span style="font-size:12px;color:#9ca3af;">Direct mirror ready via quality buttons above.</span>`;
+        });
+    }
 
     document.getElementById("download-close").addEventListener("click", () => modal.classList.add("hidden"));
     document.getElementById("download-backdrop").addEventListener("click", () => modal.classList.add("hidden"));
@@ -696,9 +815,12 @@ class MovieshubApp {
         </div>
         <div class="genre-filter-wrap">
           <select class="genre-select" id="genre-select" title="Filter by Genre">
-            ${GENRES.map(g => `<option value="${g}">${g === "All" ? "All Genres" : g}</option>`).join("")}
+            ${GENRES.map(g => `<option value="${g}" ${this.activeGenre === g ? "selected" : ""}>${g === "All" ? "All Genres" : g}</option>`).join("")}
           </select>
         </div>
+      </div>
+      <div class="genre-pills-bar" id="genre-pills-bar">
+        ${GENRES.map(g => `<button type="button" class="genre-pill ${this.activeGenre === g ? "active" : ""}" data-genre="${g}">${g === "All" ? "✨ All Genres" : g}</button>`).join("")}
       </div>
     `;
 
@@ -710,14 +832,31 @@ class MovieshubApp {
       });
     });
 
-    // Bind genre select
     const genreSelect = document.getElementById("genre-select");
+    const syncGenrePills = (selectedGenre) => {
+      bar.querySelectorAll(".genre-pill").forEach(gp => {
+        gp.classList.toggle("active", gp.dataset.genre === selectedGenre);
+      });
+      if (genreSelect) genreSelect.value = selectedGenre;
+    };
+
+    // Bind genre select
     if (genreSelect) {
       genreSelect.addEventListener("change", (e) => {
         this.activeGenre = e.target.value;
+        syncGenrePills(this.activeGenre);
         this.renderMainContent();
       });
     }
+
+    // Bind quick genre pills
+    bar.querySelectorAll(".genre-pill").forEach(gp => {
+      gp.addEventListener("click", () => {
+        this.activeGenre = gp.dataset.genre || "All";
+        syncGenrePills(this.activeGenre);
+        this.renderMainContent();
+      });
+    });
   }
 
   switchLanguage(langId) { this.selectLanguage(langId); }
@@ -986,6 +1125,7 @@ class MovieshubApp {
       if (this.activeGenre !== "All") {
         langItems = langItems.filter(m => (m.genres || []).includes(this.activeGenre));
       }
+      langItems = this.dedupeMovies(langItems);
 
       const langObj = LANGUAGES.find(l => l.id === this.activeLanguage);
       const langTitle = `${langObj ? langObj.name : ""} ${this.activeView === "movies" ? "Movies" : "Blockbusters"} (${langObj ? langObj.native || "" : ""})`;
@@ -1028,15 +1168,9 @@ class MovieshubApp {
   renderShowsSections(container) {
     const showsFromDash = Array.isArray(this.dashboardData?.shows) ? this.dashboardData.shows : [];
     const showsFromCat = this.catalog.filter(m => m.mediaType === "tv" && !m.isAnime && (m.language || "").toLowerCase() !== "japanese");
-    const combined = [...showsFromDash, ...showsFromCat];
-    const uniqueShows = [];
-    const seen = new Set();
-    for (const s of combined) {
-      const k = String(s.tmdbId || s.id || s.title);
-      if (!seen.has(k)) {
-        seen.add(k);
-        uniqueShows.push(s);
-      }
+    let uniqueShows = this.dedupeMovies([...showsFromDash, ...showsFromCat]);
+    if (this.activeGenre && this.activeGenre !== "All") {
+      uniqueShows = uniqueShows.filter(m => (m.genres || []).includes(this.activeGenre));
     }
 
     if (uniqueShows.length < 10 && !this._fetchedShowsOnce) {
@@ -1077,15 +1211,9 @@ class MovieshubApp {
   renderAnimeSections(container) {
     const animeFromDash = Array.isArray(this.dashboardData?.anime) ? this.dashboardData.anime : [];
     const animeFromCat = this.catalog.filter(m => m.isAnime || ((m.genres || []).includes("Animation") && m.mediaType === "tv") || (m.language || "").toLowerCase() === "japanese");
-    const combined = [...animeFromDash, ...animeFromCat];
-    const uniqueAnime = [];
-    const seen = new Set();
-    for (const a of combined) {
-      const k = String(a.tmdbId || a.id || a.title);
-      if (!seen.has(k)) {
-        seen.add(k);
-        uniqueAnime.push(a);
-      }
+    let uniqueAnime = this.dedupeMovies([...animeFromDash, ...animeFromCat]);
+    if (this.activeGenre && this.activeGenre !== "All") {
+      uniqueAnime = uniqueAnime.filter(m => (m.genres || []).includes(this.activeGenre));
     }
 
     if (uniqueAnime.length < 10 && !this._fetchedAnimeOnce) {
@@ -1124,7 +1252,7 @@ class MovieshubApp {
   }
 
   renderMoviesOnlySections(container) {
-    let moviesOnly = this.catalog.filter(m => m.mediaType !== "tv");
+    let moviesOnly = this.dedupeMovies(this.catalog.filter(m => m.mediaType !== "tv"));
     if (this.activeGenre !== "All") {
       moviesOnly = moviesOnly.filter(m => (m.genres || []).includes(this.activeGenre));
     }
@@ -1213,8 +1341,9 @@ class MovieshubApp {
     const next1 = this.heroCarouselMovies[1 % len] || m;
     const next2 = this.heroCarouselMovies[2 % len] || m;
 
-    const ratingVal = (typeof m.rating === "number" && m.rating > 0)
-      ? m.rating.toFixed(1)
+    const ratingNum = parseFloat(m.imdbRating || m.rating);
+    const ratingVal = (!isNaN(ratingNum) && ratingNum > 0)
+      ? ratingNum.toFixed(1)
       : (m.rating === "NEW" ? "8.8" : "7.4");
     const votesCount = m.voteCount || (m.year >= 2026 ? "460" : "1.2k");
     const genres = (Array.isArray(m.genres) && m.genres.length > 0)
@@ -1232,7 +1361,7 @@ class MovieshubApp {
 
           <div class="hero-cine-meta" id="hero-cine-meta">
             <span class="tmdb-pill">
-              <span class="tmdb-icon">TMDB</span>
+              <span class="tmdb-icon imdb-icon">IMDb</span>
               <span class="tmdb-score" id="hero-tmdb-score">${ratingVal}</span>
               <span class="tmdb-votes" id="hero-tmdb-votes">(${votesCount})</span>
             </span>
@@ -1252,6 +1381,10 @@ class MovieshubApp {
             <button class="btn-cine-info" id="hero-btn-info">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
               <span>More Info</span>
+            </button>
+            <button class="btn-cine-download" id="hero-btn-download" title="Download Movie">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Download</span>
             </button>
             <button class="btn-cine-icon" id="hero-btn-trailer" title="Watch Trailer">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="17" y1="7" x2="22" y2="7"/></svg>
@@ -1315,8 +1448,9 @@ class MovieshubApp {
 
       const scoreEl = document.getElementById("hero-tmdb-score");
       if (scoreEl) {
-        scoreEl.textContent = (typeof m.rating === "number" && m.rating > 0)
-          ? m.rating.toFixed(1)
+        const rNum = parseFloat(m.imdbRating || m.rating);
+        scoreEl.textContent = (!isNaN(rNum) && rNum > 0)
+          ? rNum.toFixed(1)
           : (m.rating === "NEW" ? "8.8" : "7.4");
       }
 
@@ -1494,7 +1628,10 @@ class MovieshubApp {
   }
 
     renderTamilSections(container) {
-    const allTamilList = this.catalog.filter(m => m.language === "Tamil");
+    const byGenre = (arr) => (this.activeGenre && this.activeGenre !== "All")
+      ? arr.filter(m => (m.genres || []).includes(this.activeGenre))
+      : arr;
+    const allTamilList = byGenre(this.dedupeMovies(this.catalog.filter(m => m.language === "Tamil")));
     // Sort Tamil movies by year (latest 2026/2025 first) then rating
     const sortedTamil = [...allTamilList].sort((a, b) => {
       if ((b.year || 0) !== (a.year || 0)) return (b.year || 0) - (a.year || 0);
@@ -1502,23 +1639,29 @@ class MovieshubApp {
     });
 
     const tamilHeroMovies = (this.dashboardData && this.dashboardData.tamil_2026 && this.dashboardData.tamil_2026.length > 0)
-      ? this.dashboardData.tamil_2026.filter(m => (m.backdrop || m.poster)).slice(0, 10)
+      ? this.dedupeMovies(this.dashboardData.tamil_2026.filter(m => (m.backdrop || m.poster))).slice(0, 10)
       : sortedTamil.slice(0, 10);
     const latestTamil = sortedTamil.slice(0, 6);
 
-    const tamil2026 = (this.dashboardData && this.dashboardData.tamil_2026 && this.dashboardData.tamil_2026.length > 0)
-      ? this.dashboardData.tamil_2026
-      : this.catalog.filter(m => m.language === "Tamil" && m.year === 2026);
+    const tamil2026 = byGenre(this.dedupeMovies(
+      (this.dashboardData && this.dashboardData.tamil_2026 && this.dashboardData.tamil_2026.length > 0)
+        ? this.dashboardData.tamil_2026
+        : this.catalog.filter(m => m.language === "Tamil" && m.year === 2026)
+    ));
 
-    const tamil2025 = (this.dashboardData && this.dashboardData.tamil_2025 && this.dashboardData.tamil_2025.length > 0)
-      ? this.dashboardData.tamil_2025
-      : this.catalog.filter(m => m.language === "Tamil" && m.year === 2025);
+    const tamil2025 = byGenre(this.dedupeMovies(
+      (this.dashboardData && this.dashboardData.tamil_2025 && this.dashboardData.tamil_2025.length > 0)
+        ? this.dashboardData.tamil_2025
+        : this.catalog.filter(m => m.language === "Tamil" && m.year === 2025)
+    ));
 
-    const tamil2024 = (this.dashboardData && this.dashboardData.tamil_2024 && this.dashboardData.tamil_2024.length > 0)
-      ? this.dashboardData.tamil_2024
-      : this.catalog.filter(m => m.language === "Tamil" && m.year === 2024);
+    const tamil2024 = byGenre(this.dedupeMovies(
+      (this.dashboardData && this.dashboardData.tamil_2024 && this.dashboardData.tamil_2024.length > 0)
+        ? this.dashboardData.tamil_2024
+        : this.catalog.filter(m => m.language === "Tamil" && m.year === 2024)
+    ));
 
-    const allTamil = this.catalog.filter(m => m.language === "Tamil");
+    const allTamil = allTamilList;
 
     container.innerHTML = `
       <!-- Dedicated Tamil Hero Carousel -->
@@ -1620,8 +1763,12 @@ class MovieshubApp {
     };
     const sortByLatest = (arr) => [...arr].sort((a, b) => getSortScore(b) - getSortScore(a));
 
-    const sortedCatalog = [...this.catalog]
-      .filter(m => (m.backdrop || m.poster))
+    const byGenre = (arr) => (this.activeGenre && this.activeGenre !== "All")
+      ? arr.filter(m => (m.genres || []).includes(this.activeGenre))
+      : arr;
+
+    const sortedCatalog = byGenre(this.dedupeMovies([...this.catalog]
+      .filter(m => (m.backdrop || m.poster))))
       .sort((a, b) => getSortScore(b) - getSortScore(a));
 
     // Dynamic Top 5 Blockbusters for the Auto-Rotating Billboard Slider (Daily Trending & Live Releases)
@@ -1636,16 +1783,7 @@ class MovieshubApp {
     if (heroCandidates.length < 10) {
       heroCandidates = [...heroCandidates, ...sortedCatalog];
     }
-    const cleanHeroList = [];
-    const seenHeroIds = new Set();
-    for (const hm of heroCandidates) {
-      const key = String(hm.tmdbId || hm.id || hm.title);
-      if (!seenHeroIds.has(key)) {
-        seenHeroIds.add(key);
-        cleanHeroList.push(hm);
-        if (cleanHeroList.length >= 10) break;
-      }
-    }
+    const cleanHeroList = this.dedupeMovies(heroCandidates).slice(0, 10);
     const top5Imdb = cleanHeroList;
     const featuredMovie = top5Imdb[0] || this.catalog.find(m => m.id === "goat-tamil") || this.catalog.find(m => m.id === "leo-tamil") || this.catalog.find(m => m.isTrending && m.backdrop) || this.catalog[0];
     
@@ -1667,25 +1805,32 @@ class MovieshubApp {
         }
       }
     }
+    latestSix = byGenre(this.dedupeMovies(latestSix));
 
-    const tamil2026 = (this.dashboardData && this.dashboardData.tamil_2026 && this.dashboardData.tamil_2026.length > 0)
-      ? this.dashboardData.tamil_2026
-      : sortByLatest(this.catalog.filter(m => m.language === "Tamil" && m.year === 2026));
+    const tamil2026 = byGenre(this.dedupeMovies(
+      (this.dashboardData && this.dashboardData.tamil_2026 && this.dashboardData.tamil_2026.length > 0)
+        ? this.dashboardData.tamil_2026
+        : sortByLatest(this.catalog.filter(m => m.language === "Tamil" && m.year === 2026))
+    ));
 
-    const tamil2025 = (this.dashboardData && this.dashboardData.tamil_2025 && this.dashboardData.tamil_2025.length > 0)
-      ? this.dashboardData.tamil_2025
-      : sortByLatest(this.catalog.filter(m => m.language === "Tamil" && m.year === 2025));
+    const tamil2025 = byGenre(this.dedupeMovies(
+      (this.dashboardData && this.dashboardData.tamil_2025 && this.dashboardData.tamil_2025.length > 0)
+        ? this.dashboardData.tamil_2025
+        : sortByLatest(this.catalog.filter(m => m.language === "Tamil" && m.year === 2025))
+    ));
 
-    const tamil2024 = (this.dashboardData && this.dashboardData.tamil_2024 && this.dashboardData.tamil_2024.length > 0)
-      ? this.dashboardData.tamil_2024
-      : sortByLatest(this.catalog.filter(m => m.language === "Tamil" && m.year === 2024));
+    const tamil2024 = byGenre(this.dedupeMovies(
+      (this.dashboardData && this.dashboardData.tamil_2024 && this.dashboardData.tamil_2024.length > 0)
+        ? this.dashboardData.tamil_2024
+        : sortByLatest(this.catalog.filter(m => m.language === "Tamil" && m.year === 2024))
+    ));
 
-    const top10 = [...this.catalog].filter(m => m.trendingRank || m.rating >= 8.0).slice(0, 10);
-    const tamilMovies = sortByLatest(this.catalog.filter(m => m.language === "Tamil"));
-    const englishMovies = sortByLatest(this.catalog.filter(m => m.language === "English"));
-    const hindiMovies = sortByLatest(this.catalog.filter(m => m.language === "Hindi"));
-    const teluguMovies = sortByLatest(this.catalog.filter(m => m.language === "Telugu"));
-    const malayalamMovies = sortByLatest(this.catalog.filter(m => m.language === "Malayalam"));
+    const top10 = byGenre(this.dedupeMovies(this.catalog.filter(m => m.trendingRank || m.rating >= 8.0))).slice(0, 10);
+    const tamilMovies = sortByLatest(byGenre(this.dedupeMovies(this.catalog.filter(m => m.language === "Tamil"))));
+    const englishMovies = sortByLatest(byGenre(this.dedupeMovies(this.catalog.filter(m => m.language === "English"))));
+    const hindiMovies = sortByLatest(byGenre(this.dedupeMovies(this.catalog.filter(m => m.language === "Hindi"))));
+    const teluguMovies = sortByLatest(byGenre(this.dedupeMovies(this.catalog.filter(m => m.language === "Telugu"))));
+    const malayalamMovies = sortByLatest(byGenre(this.dedupeMovies(this.catalog.filter(m => m.language === "Malayalam"))));
 
     container.innerHTML = `
       <!-- Hero Billboard Carousel (Cinecat Style - Screenshot 2) -->
@@ -1915,13 +2060,13 @@ class MovieshubApp {
           </div>
         </div>
 
-        <!-- Title, Year and Rating ALWAYS visible underneath poster -->
+        <!-- Title, Year and IMDb Rating ALWAYS visible underneath poster -->
         <div class="card-info-permanent">
           <h3 class="card-title-permanent" title="${movie.title}">${displayTitle}</h3>
           <div class="card-meta-permanent">
             <span class="card-meta-year">${movie.year || "2026"}</span>
             <span class="card-meta-lang">${movie.language}</span>
-            <span class="card-meta-rating">${(typeof movie.rating === "number" && movie.rating > 0) ? `★ ${movie.rating.toFixed(1)}` : (movie.rating === "NEW" || (movie.year && movie.year >= 2026) ? "🆕 NEW" : (movie.rating ? `★ ${movie.rating}` : "★ 7.5"))}</span>
+            <span class="card-meta-rating"><span class="imdb-mini">IMDb</span> ${(parseFloat(movie.imdbRating || movie.rating) > 0) ? parseFloat(movie.imdbRating || movie.rating).toFixed(1) : ((movie.rating === "NEW" || (movie.year && movie.year >= 2026)) ? "NEW" : "7.5")}</span>
           </div>
         </div>
       </div>
@@ -2112,11 +2257,11 @@ class MovieshubApp {
             <div class="modal-tags">
               <span class="tag-match">${movie.match || "98% Match"}</span>
               <span class="tag-year">${movie.year || 2026}</span>
-              ${(typeof movie.rating === 'number' && movie.rating > 0)
-                ? `<span class="tag-rating" style="background:rgba(234,179,8,0.2);border:1px solid #eab308;color:#facc15;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px;">★ ${movie.rating.toFixed(1)} TMDB</span>`
+              ${(parseFloat(movie.imdbRating || movie.rating) > 0)
+                ? `<span class="tag-rating" style="background:rgba(245,197,24,0.18);border:1px solid #f5c518;color:#f5c518;padding:2px 8px;border-radius:4px;font-weight:800;font-size:12px;">IMDb ★ ${parseFloat(movie.imdbRating || movie.rating).toFixed(1)}</span>`
                 : (movie.rating === 'NEW' || (movie.year && movie.year >= 2026)
                   ? `<span class="tag-rating" style="background:rgba(59,130,246,0.2);border:1px solid #3b82f6;color:#60a5fa;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px;">🆕 New Release</span>`
-                  : `<span class="tag-rating" style="background:rgba(234,179,8,0.2);border:1px solid #eab308;color:#facc15;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px;">★ ${movie.rating || '7.5'} TMDB</span>`
+                  : `<span class="tag-rating" style="background:rgba(245,197,24,0.18);border:1px solid #f5c518;color:#f5c518;padding:2px 8px;border-radius:4px;font-weight:800;font-size:12px;">IMDb ★ ${movie.rating || '7.5'}</span>`
                 )
               }
               <span class="tag-maturity">${movie.maturity || "U/A 16+"}</span>

@@ -643,8 +643,66 @@ assert(!fs.readFileSync(path.join(__dirname, "../js/app.js"), "utf8").includes("
 assert(serverPyCode.includes("?dubLang={clean_lang}"), "server.py fixes vidsync.pro query delimiter (?dubLang)");
 assert(curApi.includes("/stream/netmirror/embed") && curFunc.includes("/stream/netmirror/embed"), "Vercel and Catalyst handlers both retain the Server 1 playback route");
 
-console.log(`\n========================================`);
-console.log(`TOTAL TESTS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
-console.log(`========================================\n`);
+// 30. Testing 8 New Deduplicated Servers, Anti-Ad/Redirect Proxy, Categorization, IMDb Sync, Download Links & F-Key Fullscreen
+(async () => {
+  console.log("\n30. Testing 8 Deduplicated Servers, Anti-Ad/Redirect Shield, IMDb Sync, Downloads & Fullscreen...");
+  const serversJson = JSON.parse(fs.readFileSync(path.join(__dirname, "../servers.json"), "utf8"));
+  const srvIds = (serversJson.servers || []).map(s => s.id);
+  const movyMatches = (serversJson.servers || []).filter(s => (s.sourceUrl || "").includes("movy.sx"));
+  assert(srvIds.length === 8 && new Set(srvIds).size === 8, "servers.json defines 8 unique deduplicated servers");
+  assert(movyMatches.length === 1, "movy.sx is deduplicated cleanly to a single entry in servers.json");
+  assert(srvIds.includes("shuttletv") && srvIds.includes("movy") && srvIds.includes("cinelite") && srvIds.includes("rivo") && srvIds.includes("111flix") && srvIds.includes("7movies") && srvIds.includes("netmirror") && srvIds.includes("dramahq"), "All 8 requested servers present in servers.json");
 
-process.exit(failed > 0 ? 1 : 0);
+  const snap = apiMod.getServersSnapshot();
+  assert(Array.isArray(snap.servers) && snap.servers.length === 8, "api.getServersSnapshot returns all 8 deduplicated servers");
+
+  const catSample = apiMod.categorizeMovie({ title: "Space Assassin Spy", overview: "A sci-fi espionage thriller", genre_ids: [28, 878] });
+  assert(Array.isArray(catSample.genres) && catSample.genres.includes("Action") && catSample.genres.includes("Sci-Fi"), "api.categorizeMovie automatically derives genres from genre_ids and metadata");
+
+  const dedupedSample = apiMod.dedupeCatalogArray([
+    { id: "a1", tmdbId: 157336, title: "Interstellar", year: 2014, rating: 8.6 },
+    { id: "a2", tmdbId: 157336, title: "Interstellar", year: 2014, imdbId: "tt0816692", imdbRating: 8.7 },
+    { id: "b1", tmdbId: 872585, title: "Oppenheimer", year: 2023, rating: 8.3 }
+  ]);
+  assert(dedupedSample.length === 2 && dedupedSample[0].imdbRating === 8.7, "api.dedupeCatalogArray merges duplicate movies cleanly and preserves IMDb rating");
+
+  assert(typeof apiMod.resolveImdbMeta === "function" && typeof apiMod.syncImdbDailyReleases === "function", "IMDb metadata and daily sync helpers exported in api/index.js");
+  assert(curApi.includes("/api/servers") && curFunc.includes("/api/servers"), "/api/servers route synced in api and functions");
+  assert(curApi.includes("/api/download/links") && curFunc.includes("/api/download/links"), "/api/download/links route synced in api and functions");
+  assert(curApi.includes("/stream/rivo/embed") && curApi.includes("/stream/dramahq/embed"), "/stream/rivo/embed and /stream/dramahq/embed routes present in api/index.js");
+  assert(curApi.includes("player:fullscreen_toggle") && curApi.includes("window.open = function()"), "/stream/embed/proxy blocks popups/redirects and bridges F key fullscreen");
+
+  let dlJsonBody = "";
+  await testHandler({ url: "/api/download/links?id=1505305&title=Test%20Movie", headers: { host: "localhost" } }, {
+    setHeader() {},
+    writeHead() {},
+    end(b) { dlJsonBody = String(b || ""); }
+  });
+  const dlParsed = JSON.parse(dlJsonBody || "{}");
+  assert(dlParsed.status === "ok" && Array.isArray(dlParsed.links) && dlParsed.links.length >= 4 && dlParsed.links.some(l => l.source === "7Movies StreamRip"), "/api/download/links returns 1080p/720p/480p and 7Movies StreamRip mirrors");
+
+  assert(curPlayer.includes("refreshServerRegistry") && curPlayer.includes("s${srvIdNum}") && curPlayer.includes("directLocal"), "player.js dynamically consumes serverRegistry with s11-s18 and directLocal routing");
+  assert(curPlayer.includes("trailerFsBtn") && curPlayer.includes("player-screen-wrap") && curPlayer.includes("player:fullscreen_toggle"), "player.js supports F-key and button fullscreen across movie and trailer views");
+
+  const curAppText = fs.readFileSync(path.join(__dirname, "../js/app.js"), "utf8");
+  const curLivetvText = fs.readFileSync(path.join(__dirname, "../js/livetv.js"), "utf8");
+  const curSportsText = fs.readFileSync(path.join(__dirname, "../js/sports.js"), "utf8");
+  const curSearchText = fs.readFileSync(path.join(__dirname, "../js/search.js"), "utf8");
+  const curIndexHtml = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+
+  assert(curAppText.includes("dedupeMovies(") && curAppText.includes("categorizeMovie("), "app.js implements movie deduplication and auto-categorization");
+  assert(curAppText.includes('id="genre-pills-bar"') && curAppText.includes('id="hero-btn-download"') && curAppText.includes("imdb-mini"), "app.js renders genre pills bar, hero download button, and IMDb rating badges");
+  assert(curAppText.includes("download-live-mirrors") && curAppText.includes("/api/download/links"), "app.js download modal loads multi-mirror direct links");
+  assert(curSearchText.includes("_canonKey("), "search.js deduplicates canonical results across live & local search");
+  assert(curLivetvText.includes("livetvPlayerContainer") && curLivetvText.includes("livetvFullscreenBtn") && curLivetvText.includes("player:fullscreen_toggle"), "livetv.js supports fullscreen button and F-key toggle");
+  assert(curSportsText.includes("sportsFullscreenBtn") && curSportsText.includes("toggleSportsFullscreen") && curSportsText.includes("player:fullscreen_toggle"), "sports.js supports fullscreen button, F-key toggle, and match deduplication");
+  assert((stylesCssFinal.match(/:root\s*\{/g) || []).length === 1, "css/styles.css has a single consolidated :root block");
+  assert(stylesCssFinal.includes(".genre-pills-bar") && stylesCssFinal.includes(".imdb-icon") && stylesCssFinal.includes(".btn-cine-download"), "Modern UI styles present in css/styles.css");
+  assert(curIndexHtml.includes("v=20261202_mh"), "index.html cache-busting query string updated to v=20261202_mh");
+
+  console.log(`\n========================================`);
+  console.log(`TOTAL TESTS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
+  console.log(`========================================\n`);
+
+  process.exit(failed > 0 ? 1 : 0);
+})();

@@ -111,7 +111,24 @@ class MovieshubSearchEngine {
     }
 
     scored.sort((a, b) => b.score - a.score);
-    return scored.map(s => s.movie);
+    const seen = new Set();
+    const out = [];
+    for (const entry of scored) {
+      const m = entry.movie;
+      const canon = this._canonKey(m);
+      if (canon && seen.has(canon)) continue;
+      if (canon) seen.add(canon);
+      out.push(m);
+    }
+    return out;
+  }
+
+  _canonKey(m) {
+    if (!m) return "";
+    if (m.tmdbId && Number(m.tmdbId) > 0) return `tmdb:${m.tmdbId}`;
+    if (m.imdbId && String(m.imdbId).startsWith("tt")) return `imdb:${String(m.imdbId).toLowerCase()}`;
+    const norm = String(m.title || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    return norm ? `${norm}::${m.year || ""}` : String(m.id || "").toLowerCase();
   }
 
   /**
@@ -147,22 +164,24 @@ class MovieshubSearchEngine {
           const data = await res.json();
           const remoteResults = data.results || [];
 
-          // Deduplicate and merge
-          const seen = new Set();
+          // Canonical deduplication across tmdbId, imdbId, and normalized title+year
+          const seen = new Map();
           const merged = [];
 
           // Local matches first
           for (const m of localMatches) {
-            const key = (m.id || m.title || "").toLowerCase();
-            seen.add(key);
-            merged.push(m);
+            const key = this._canonKey(m);
+            if (!seen.has(key)) {
+              seen.set(key, m);
+              merged.push(m);
+            }
           }
 
-          // Add remote matches (Preserve all multi-language dubs: Tamil, Telugu, Hindi, Malayalam, etc.)
+          // Add remote matches (merge IMDb / Moviesda metadata if duplicate)
           for (const m of remoteResults) {
-            const key = (m.id || m.title || "").toLowerCase();
+            const key = this._canonKey(m);
             if (!seen.has(key)) {
-              seen.add(key);
+              seen.set(key, m);
               if (m.poster && m.poster.startsWith("/api/") && pfx) {
                 m.poster = pfx + m.poster;
               }
@@ -170,10 +189,16 @@ class MovieshubSearchEngine {
                 m.backdrop = pfx + m.backdrop;
               }
               // Register in catalog if not present
-              if (!this.catalog.some(c => c.id === m.id || (c.title && c.title.toLowerCase() === m.title.toLowerCase()))) {
+              if (!this.catalog.some(c => this._canonKey(c) === key)) {
                 this.catalog.push(m);
               }
               merged.push(m);
+            } else {
+              const ex = seen.get(key);
+              if (m.imdbId && !ex.imdbId) ex.imdbId = m.imdbId;
+              if (m.imdbRating && !ex.imdbRating) ex.imdbRating = m.imdbRating;
+              if (m.rating && (!ex.rating || ex.rating === "NEW")) ex.rating = m.rating;
+              if (m.moviesdaFileId && !ex.moviesdaFileId) ex.moviesdaFileId = m.moviesdaFileId;
             }
           }
 

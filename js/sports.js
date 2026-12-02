@@ -46,12 +46,18 @@ class MovieshubSports {
       if (!res.ok) return;
       const data = await res.json();
       if (data && Array.isArray(data.matches) && data.matches.length > 0) {
-        const defaultIds = new Set(this.defaultMatches.map(m => m.id));
-        const liveEvents = data.matches.filter(m => m.isEvent);
-        const liveChannels = data.matches.filter(m => m.isChannel);
+        const seenSports = new Set();
+        const dedupedMatches = [];
+        for (const m of data.matches) {
+          if (!m || !m.title) continue;
+          const normKey = `${String(m.title).toLowerCase().replace(/[^a-z0-9]/g, "")}::${String(m.sport || "")}`;
+          if (seenSports.has(normKey)) continue;
+          seenSports.add(normKey);
+          dedupedMatches.push(m);
+        }
 
-        // Purely synchronized real-time feeds from TimStreams (no stale/misrouted entries)
-        this.matches = data.matches;
+        // Purely synchronized real-time feeds from TimStreams (no stale/misrouted/duplicate entries)
+        this.matches = dedupedMatches;
         this.lastSync = Date.now();
         localStorage.setItem("movieshub_sports_last_sync", this.lastSync);
         console.log(`[Movieshub Sports] Synced ${this.matches.length} live matches & sports channels from TimStreams`);
@@ -289,7 +295,10 @@ class MovieshubSports {
             </button>
             <h3 class="sports-modal-title">${match.title}</h3>
           </div>
-          <button class="sports-modal-close" id="closeSportsModalBtn" title="Close Match">✕</button>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" class="sports-srv-btn sports-fs-btn" id="sportsFullscreenBtn" title="Toggle Fullscreen (F)">⛶ Fullscreen</button>
+            <button class="sports-modal-close" id="closeSportsModalBtn" title="Close Match">✕</button>
+          </div>
         </div>
 
         <div class="sports-modal-video-wrap" id="sportsModalVideoWrap">
@@ -330,9 +339,28 @@ class MovieshubSports {
 
     modal.style.display = "flex";
 
+    const toggleSportsFullscreen = () => {
+      const target = document.getElementById("sportsModalVideoWrap") || modal;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (target.requestFullscreen) target.requestFullscreen().catch(() => {});
+        else if (target.webkitRequestFullscreen) target.webkitRequestFullscreen();
+      } else {
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      }
+    };
+
     const close = () => {
       window.isStreamPlaying = false;
       this.activeModal = null;
+      if (this._sportsKeyHandler) {
+        window.removeEventListener("keydown", this._sportsKeyHandler);
+        this._sportsKeyHandler = null;
+      }
+      if (this._sportsMsgHandler) {
+        window.removeEventListener("message", this._sportsMsgHandler);
+        this._sportsMsgHandler = null;
+      }
       if (this.hlsInstance) {
         this.hlsInstance.destroy();
         this.hlsInstance = null;
@@ -348,17 +376,46 @@ class MovieshubSports {
     const backdrop = modal.querySelector(".sports-modal-backdrop");
     const backBtn = document.getElementById("sportsModalBackBtn");
     const floatBack = document.getElementById("sportsVideoFloatingBackBtn");
+    const fsBtn = document.getElementById("sportsFullscreenBtn");
 
     if (closeBtn) closeBtn.addEventListener("click", close);
     if (backdrop) backdrop.addEventListener("click", close);
     if (backBtn) backBtn.addEventListener("click", close);
     if (floatBack) floatBack.addEventListener("click", close);
+    if (fsBtn) fsBtn.addEventListener("click", toggleSportsFullscreen);
+
+    this._sportsKeyHandler = (e) => {
+      if (!this.activeModal) return;
+      const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "f" || e.key === "F") {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleSportsFullscreen();
+      } else if (e.key === "Escape") {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } else {
+          close();
+        }
+      }
+    };
+    window.addEventListener("keydown", this._sportsKeyHandler);
+
+    this._sportsMsgHandler = (e) => {
+      if (e.origin && e.origin !== window.location.origin && e.origin !== "null") return;
+      if (e.data && e.data.type === "player:fullscreen_toggle" && this.activeModal) {
+        toggleSportsFullscreen();
+      }
+    };
+    window.addEventListener("message", this._sportsMsgHandler);
 
     // Initial stream load
     this.loadStreamAt(0, streams, match);
 
     // Bind stream buttons
-    const srvBtns = modal.querySelectorAll(".sports-srv-btn");
+    const srvBtns = modal.querySelectorAll(".sports-srv-btn[data-idx]");
     srvBtns.forEach((btn) => {
       btn.addEventListener("click", () => {
         srvBtns.forEach(b => b.classList.remove("active"));
