@@ -19,7 +19,8 @@
       "sourceUrl": "https://shuttletv.pk/",
       "embedOrigin": "https://cinesrc.st",
       "embedPattern": "https://cinesrc.st/embed/{type}/{tmdbId}",
-      "type": "proxy_embed",
+      "embedTvPattern": "https://cinesrc.st/embed/tv/{tmdbId}?s={se}&e={ep}",
+      "type": "direct_embed",
       "priority": 1
     },
     {
@@ -28,8 +29,9 @@
       "badge": "4K Ultra (Movy)",
       "sourceUrl": "https://www.movy.sx/",
       "embedOrigin": "https://www.vidy.st",
-      "embedPattern": "https://www.vidy.st/{type}/{tmdbId}",
-      "type": "proxy_embed",
+      "embedPattern": "https://www.vidy.st/{type}/{tmdbId}?autoplay=true&color=e50914",
+      "embedTvPattern": "https://www.vidy.st/tv/{tmdbId}/{se}/{ep}?autoplay=true&color=e50914",
+      "type": "direct_embed",
       "priority": 2
     },
     {
@@ -37,9 +39,10 @@
       "name": "CineLite",
       "badge": "Fast Stream (CineLite)",
       "sourceUrl": "https://cinelite.xyz/",
-      "embedOrigin": "https://embed.cinelite.xyz",
-      "embedPattern": "https://embed.cinelite.xyz/{type}/{tmdbId}",
-      "type": "proxy_embed",
+      "embedOrigin": "https://player.vidzee.wtf",
+      "embedPattern": "https://player.vidzee.wtf/embed/{type}/{tmdbId}?server=4&mh_s=13",
+      "embedTvPattern": "https://player.vidzee.wtf/embed/tv/{tmdbId}/{se}/{ep}?server=2&mh_s=13",
+      "type": "direct_embed",
       "priority": 3
     },
     {
@@ -47,30 +50,33 @@
       "name": "Rivo",
       "badge": "Direct Cloud (Rivo)",
       "sourceUrl": "https://rivo.st/",
-      "embedOrigin": "https://rivo.st",
+      "embedOrigin": "https://embed.vidrift.net",
       "embedPattern": "/stream/rivo/embed?tm_id={tmdbId}&type={type}&se={se}&ep={ep}",
+      "embedTvPattern": "/stream/rivo/embed?tm_id={tmdbId}&type=tv&se={se}&ep={ep}",
       "type": "native_or_proxy",
       "priority": 4
     },
     {
       "id": "111flix",
       "name": "111Flix",
-      "badge": "VidQueen HD (111Flix)",
+      "badge": "VidZee 4K (111Flix)",
       "sourceUrl": "https://111flix.net/",
-      "embedOrigin": "https://player.vidqueen.st",
-      "embedPattern": "https://player.vidqueen.st/embed/{type}/{tmdbId}",
-      "type": "proxy_embed",
+      "embedOrigin": "https://player.vidzee.wtf",
+      "embedPattern": "https://player.vidzee.wtf/embed/{type}/{tmdbId}?mh_s=15",
+      "embedTvPattern": "https://player.vidzee.wtf/embed/tv/{tmdbId}/{se}/{ep}?server=3&mh_s=15",
+      "type": "direct_embed",
       "priority": 5
     },
     {
       "id": "7movies",
       "name": "7Movies",
-      "badge": "Cinezo + DL (7Movies)",
+      "badge": "VidNest + DL (7Movies)",
       "sourceUrl": "https://7movies.ws/",
-      "embedOrigin": "https://player.cinezo.live",
-      "embedPattern": "https://player.cinezo.live/embed/{type}/{tmdbId}",
+      "embedOrigin": "https://vidnest.fun",
+      "embedPattern": "https://vidnest.fun/{type}/{tmdbId}?mh_s=16",
+      "embedTvPattern": "https://vidnest.fun/tv/{tmdbId}/{se}/{ep}?mh_s=16",
       "downloadPattern": "https://streamrip.fun/{type}/{tmdbId}",
-      "type": "proxy_embed",
+      "type": "direct_embed",
       "priority": 6
     },
     {
@@ -78,9 +84,10 @@
       "name": "NetMirror Explore",
       "badge": "Explore Direct (NetMirror)",
       "sourceUrl": "https://netmirror.ltd/explore/movies",
-      "embedOrigin": "https://netmirror.ltd",
-      "embedPattern": "https://netmirror.ltd/watch-tmdb/{tmdbId}?type={type}",
-      "type": "proxy_embed",
+      "embedOrigin": "https://embed.vidrift.net",
+      "embedPattern": "https://embed.vidrift.net/embed/{type}/{tmdbId}?brandColor=e50914",
+      "embedTvPattern": "https://embed.vidrift.net/embed/tv/{tmdbId}/{se}/{ep}?brandColor=e50914",
+      "type": "direct_embed",
       "priority": 7
     },
     {
@@ -90,6 +97,7 @@
       "sourceUrl": "https://dramahq.tv/",
       "embedOrigin": "https://dramahq.tv",
       "embedPattern": "/stream/dramahq/embed?tm_id={tmdbId}&type={type}&se={se}&ep={ep}",
+      "embedTvPattern": "/stream/dramahq/embed?tm_id={tmdbId}&type=tv&se={se}&ep={ep}",
       "type": "direct_extract",
       "priority": 8
     }

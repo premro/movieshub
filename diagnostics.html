@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MoviesHub Playback Diagnostics</title>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.5 system-ui, sans-serif; background: #10131a; color: #edf1f7; }
+    body { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    h1 { margin: 0; font-size: 1.5rem; }
+    button, a.button { border: 0; border-radius: 6px; padding: 9px 13px; color: white; background: #2563eb; cursor: pointer; text-decoration: none; }
+    button.danger { background: #991b1b; }
+    #summary { color: #aab5c5; margin: 10px 0 20px; }
+    .session { border: 1px solid #343b49; border-radius: 9px; margin: 16px 0; padding: 16px; background: #171c26; }
+    .server { border-top: 1px solid #343b49; padding-top: 12px; margin-top: 12px; }
+    .muted { color: #aab5c5; overflow-wrap: anywhere; }
+    .error { color: #fca5a5; }
+    .timeline { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 13px; }
+    .timeline th, .timeline td { border-bottom: 1px solid #303744; text-align: left; padding: 6px; vertical-align: top; overflow-wrap: anywhere; }
+    .timeline th { color: #aab5c5; }
+    details { margin-top: 8px; }
+    code { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MoviesHub Playback Diagnostics</h1>
+    <div>
+      <a class="button" href="/api/diagnostics/export">Export JSON</a>
+      <button class="danger" id="clear">Clear session log</button>
+      <button id="refresh">Refresh</button>
+    </div>
+  </header>
+  <p id="summary">Loading diagnostic events…</p>
+  <p id="status" class="muted" role="status" aria-live="polite"></p>
+  <main id="sessions"></main>
+  <script>
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+    let refreshGeneration = 0;
+    let latestRequest = 0;
+    let clearing = false;
+
+    async function refresh() {
+      if (clearing) return;
+      const generation = refreshGeneration;
+      const requestId = ++latestRequest;
+      const summary = document.getElementById('summary');
+      const root = document.getElementById('sessions');
+      const status = document.getElementById('status');
+      try {
+        const response = await fetch('/api/diagnostics', { cache: 'no-store' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (generation !== refreshGeneration || requestId !== latestRequest || clearing) return;
+        summary.textContent = `${data.totalEvents} events across ${data.sessions.length} playback session(s). Auto refreshes every 3 seconds.`;
+        status.textContent = '';
+        if (!data.sessions.length) { root.innerHTML = '<p class="muted">No playback events yet. Open MoviesHub in another tab, try a movie server, then return here.</p>'; return; }
+        root.innerHTML = data.sessions.map(session => `<section class="session">
+          <strong>Session</strong> <code>${escapeHtml(session.sessionId)}</code>
+          <span class="muted"> · ${escapeHtml(session.startedAt)} · ${session.events.length} events</span>
+          ${session.servers.map(server => `<article class="server">
+            <h2>${escapeHtml(server.serverName)} <small class="muted">(${escapeHtml(server.serverId)})</small></h2>
+            <div>Playback stage: <strong>${escapeHtml(server.stage)}</strong> · HTTP status: ${escapeHtml(server.responseStatus ?? '—')} · response size: ${escapeHtml(server.responseSize ?? '—')} bytes</div>
+            ${server.lastError ? `<p class="error">Last error: ${escapeHtml(server.lastError)}</p>` : ''}
+            <div class="muted">Provider URL: ${escapeHtml(server.providerUrl || '—')}</div>
+            ${server.manifestMediaUrls.length ? `<div class="muted">Manifest/media URLs: ${server.manifestMediaUrls.map(url => `<div><code>${escapeHtml(url)}</code></div>`).join('')}</div>` : ''}
+            <details><summary>Request and playback timeline (${server.events.length})</summary>
+              <table class="timeline"><thead><tr><th>Time</th><th>Event</th><th>Status / size</th><th>Error / details</th></tr></thead><tbody>
+                ${server.events.map(event => `<tr><td>${escapeHtml(event.timestamp)}</td><td>${escapeHtml(event.eventType)}</td><td>${escapeHtml(event.httpStatus ?? '—')} / ${escapeHtml(event.responseSize ?? '—')}</td><td>${escapeHtml(event.errorMessage || '')}${event.generatedProxyUrl ? `<div>Proxy: <code>${escapeHtml(event.generatedProxyUrl)}</code></div>` : ''}<details><summary>Details</summary><code>${escapeHtml(JSON.stringify(event.details || {}))}</code></details></td></tr>`).join('')}
+              </tbody></table>
+            </details>
+          </article>`).join('')}
+        </section>`).join('');
+      } catch (error) {
+        if (generation !== refreshGeneration || requestId !== latestRequest || clearing) return;
+        status.textContent = `Diagnostics update failed: ${error.message}. Will retry in 3 seconds.`;
+      }
+    }
+    document.getElementById('refresh').addEventListener('click', refresh);
+    document.getElementById('clear').addEventListener('click', async () => {
+      if (clearing || !confirm('Clear all locally saved playback diagnostic events?')) return;
+      clearing = true;
+      refreshGeneration++;
+      latestRequest++;
+      const status = document.getElementById('status');
+      status.textContent = 'Clearing saved diagnostics…';
+      try {
+        const response = await fetch('/api/diagnostics/reset', { method: 'POST', cache: 'no-store' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const result = await response.json();
+        if (!result.ok) throw new Error('The diagnostics backend did not confirm the clear.');
+        document.getElementById('summary').textContent = '0 events across 0 playback session(s). Auto refreshes every 3 seconds.';
+        document.getElementById('sessions').innerHTML = '<p class="muted">No playback events yet. Open MoviesHub in another tab, try a movie server, then return here.</p>';
+        status.textContent = 'Saved diagnostics cleared.';
+      } catch (error) {
+        status.textContent = `Could not clear diagnostics: ${error.message}.`;
+      } finally {
+        clearing = false;
+        refresh();
+      }
+    });
+    refresh();
+    if (!window.__moviesHubDiagnosticsRefreshTimer) {
+      window.__moviesHubDiagnosticsRefreshTimer = window.setInterval(refresh, 3000);
+    }
+  </script>
+</body>
+</html>

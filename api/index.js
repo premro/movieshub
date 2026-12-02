@@ -28,13 +28,14 @@ const ALLOWED_IMAGE_HOSTS = [
 
 // Base clean embed hosts + dynamically updated redirect targets from SERVER_REGISTRY
 const BASE_ALLOWED_EMBED_HOSTS = [
-  'vidfast.pro', 'vidlink.pro', 'vidsrc.su', '0vidads.top',
+  'vidfast.pro', 'vidfast.vc', 'vidlink.pro', 'vidsrc.su', '0vidads.top',
   'vidsync.pro', 'vidnest.fun', 'player.vidmario.net', 'watch21.shop',
   'shuttletv.pk', 'cinesrc.st', 'www.movy.sx', 'movy.sx', 'www.vidy.st', 'vidy.st',
   'cinelite.xyz', 'embed.cinelite.xyz', 'rivo.st',
   '111flix.net', 'player.vidqueen.st', 'vidqueen.st',
   '7movies.ws', 'player.cinezo.live', 'cinezo.live', 'streamrip.fun',
-  'netmirror.ltd', 'dramahq.tv'
+  'netmirror.ltd', 'dramahq.tv',
+  'player.vidgold.net', 'vidgold.net', 'embed.vidrift.net', 'vidrift.net'
 ];
 
 const RESOLVED_SERVERS_TMP = '/tmp/resolved_servers.json';
@@ -63,14 +64,14 @@ function loadDefaultServersConfig() {
   }
   return {
     servers: [
-      { id: 'shuttletv', name: 'ShuttleTV', badge: 'Direct HD (ShuttleTV)', sourceUrl: 'https://shuttletv.pk/', embedOrigin: 'https://cinesrc.st', embedPattern: 'https://cinesrc.st/embed/{type}/{tmdbId}', type: 'proxy_embed', priority: 1 },
-      { id: 'movy', name: 'Movy.sx', badge: '4K Ultra (Movy)', sourceUrl: 'https://www.movy.sx/', embedOrigin: 'https://www.vidy.st', embedPattern: 'https://www.vidy.st/{type}/{tmdbId}', type: 'proxy_embed', priority: 2 },
-      { id: 'cinelite', name: 'CineLite', badge: 'Fast Stream (CineLite)', sourceUrl: 'https://cinelite.xyz/', embedOrigin: 'https://embed.cinelite.xyz', embedPattern: 'https://embed.cinelite.xyz/{type}/{tmdbId}', type: 'proxy_embed', priority: 3 },
-      { id: 'rivo', name: 'Rivo', badge: 'Direct Cloud (Rivo)', sourceUrl: 'https://rivo.st/', embedOrigin: 'https://rivo.st', embedPattern: '/stream/rivo/embed?tm_id={tmdbId}&type={type}&se={se}&ep={ep}', type: 'native_or_proxy', priority: 4 },
-      { id: '111flix', name: '111Flix', badge: 'VidQueen HD (111Flix)', sourceUrl: 'https://111flix.net/', embedOrigin: 'https://player.vidqueen.st', embedPattern: 'https://player.vidqueen.st/embed/{type}/{tmdbId}', type: 'proxy_embed', priority: 5 },
-      { id: '7movies', name: '7Movies', badge: 'Cinezo + DL (7Movies)', sourceUrl: 'https://7movies.ws/', embedOrigin: 'https://player.cinezo.live', embedPattern: 'https://player.cinezo.live/embed/{type}/{tmdbId}', downloadPattern: 'https://streamrip.fun/{type}/{tmdbId}', type: 'proxy_embed', priority: 6 },
-      { id: 'netmirror', name: 'NetMirror Explore', badge: 'Explore Direct (NetMirror)', sourceUrl: 'https://netmirror.ltd/explore/movies', embedOrigin: 'https://netmirror.ltd', embedPattern: 'https://netmirror.ltd/watch-tmdb/{tmdbId}?type={type}', type: 'proxy_embed', priority: 7 },
-      { id: 'dramahq', name: 'DramaHQ', badge: 'Direct MP4/HLS (DramaHQ)', sourceUrl: 'https://dramahq.tv/', embedOrigin: 'https://dramahq.tv', embedPattern: '/stream/dramahq/embed?tm_id={tmdbId}&type={type}&se={se}&ep={ep}', type: 'direct_extract', priority: 8 }
+      { id: 'shuttletv', name: 'ShuttleTV', badge: 'Direct HD (ShuttleTV)', sourceUrl: 'https://shuttletv.pk/', embedOrigin: 'https://cinesrc.st', embedPattern: 'https://cinesrc.st/embed/{type}/{tmdbId}', embedTvPattern: 'https://cinesrc.st/embed/tv/{tmdbId}?s={se}&e={ep}', type: 'direct_embed', priority: 1 },
+      { id: 'movy', name: 'Movy.sx', badge: '4K Ultra (Movy)', sourceUrl: 'https://www.movy.sx/', embedOrigin: 'https://www.vidy.st', embedPattern: 'https://www.vidy.st/{type}/{tmdbId}?autoplay=true&color=e50914', embedTvPattern: 'https://www.vidy.st/tv/{tmdbId}/{se}/{ep}?autoplay=true&color=e50914', type: 'direct_embed', priority: 2 },
+      { id: 'cinelite', name: 'CineLite', badge: 'Fast Stream (CineLite)', sourceUrl: 'https://cinelite.xyz/', embedOrigin: 'https://player.vidzee.wtf', embedPattern: 'https://player.vidzee.wtf/embed/{type}/{tmdbId}?server=4&mh_s=13', embedTvPattern: 'https://player.vidzee.wtf/embed/tv/{tmdbId}/{se}/{ep}?server=2&mh_s=13', type: 'direct_embed', priority: 3 },
+      { id: 'rivo', name: 'Rivo', badge: 'Direct Cloud (Rivo)', sourceUrl: 'https://rivo.st/', embedOrigin: 'https://embed.vidrift.net', embedPattern: '/stream/rivo/embed?tm_id={tmdbId}&type={type}&se={se}&ep={ep}', embedTvPattern: '/stream/rivo/embed?tm_id={tmdbId}&type=tv&se={se}&ep={ep}', type: 'native_or_proxy', priority: 4 },
+      { id: '111flix', name: '111Flix', badge: 'VidZee 4K (111Flix)', sourceUrl: 'https://111flix.net/', embedOrigin: 'https://player.vidzee.wtf', embedPattern: 'https://player.vidzee.wtf/embed/{type}/{tmdbId}?mh_s=15', embedTvPattern: 'https://player.vidzee.wtf/embed/tv/{tmdbId}/{se}/{ep}?server=3&mh_s=15', type: 'direct_embed', priority: 5 },
+      { id: '7movies', name: '7Movies', badge: 'VidNest + DL (7Movies)', sourceUrl: 'https://7movies.ws/', embedOrigin: 'https://vidnest.fun', embedPattern: 'https://vidnest.fun/{type}/{tmdbId}?mh_s=16', embedTvPattern: 'https://vidnest.fun/tv/{tmdbId}/{se}/{ep}?mh_s=16', downloadPattern: 'https://streamrip.fun/{type}/{tmdbId}', type: 'direct_embed', priority: 6 },
+      { id: 'netmirror', name: 'NetMirror Explore', badge: 'Explore Direct (NetMirror)', sourceUrl: 'https://netmirror.ltd/explore/movies', embedOrigin: 'https://embed.vidrift.net', embedPattern: 'https://embed.vidrift.net/embed/{type}/{tmdbId}?brandColor=e50914', embedTvPattern: 'https://embed.vidrift.net/embed/tv/{tmdbId}/{se}/{ep}?brandColor=e50914', type: 'direct_embed', priority: 7 },
+      { id: 'dramahq', name: 'DramaHQ', badge: 'Direct MP4/HLS (DramaHQ)', sourceUrl: 'https://dramahq.tv/', embedOrigin: 'https://dramahq.tv', embedPattern: '/stream/dramahq/embed?tm_id={tmdbId}&type={type}&se={se}&ep={ep}', embedTvPattern: '/stream/dramahq/embed?tm_id={tmdbId}&type=tv&se={se}&ep={ep}', type: 'direct_extract', priority: 8 }
     ]
   };
 }
@@ -3378,8 +3379,8 @@ module.exports = async (req, res) => {
         flag: '🇺🇸',
         status: 'online',
         url: mtype === 'tv'
-          ? `https://vidlink.pro/tv/${tmdbId}/${seasonNum}/${episodeNum}?primaryColor=ffffff&autoplay=true`
-          : `https://vidlink.pro/movie/${tmdbId}?primaryColor=ffffff&autoplay=true`
+          ? `https://vidlink.pro/tv/${tmdbId}/${seasonNum}/${episodeNum}?primaryColor=e50914&autoplay=true`
+          : `https://vidlink.pro/movie/${tmdbId}?primaryColor=e50914&autoplay=true`
       },
       {
         id: 'iris',
@@ -3388,43 +3389,43 @@ module.exports = async (req, res) => {
         flag: '🌐',
         status: 'online',
         url: mtype === 'tv'
-          ? `https://vidlink.pro/tv/${tmdbId}/${seasonNum}/${episodeNum}?multiLang=true&primaryColor=ffffff&autoplay=true${safeLang === 'tamil' ? '&lang=ta&audio=ta' : ''}`
-          : `https://vidlink.pro/movie/${tmdbId}?multiLang=true&primaryColor=ffffff&autoplay=true${safeLang === 'tamil' ? '&lang=ta&audio=ta' : ''}`
+          ? `https://vidlink.pro/tv/${tmdbId}/${seasonNum}/${episodeNum}?multiLang=true&primaryColor=e50914&autoplay=true${safeLang === 'tamil' ? '&lang=ta&audio=ta' : ''}`
+          : `https://vidlink.pro/movie/${tmdbId}?multiLang=true&primaryColor=e50914&autoplay=true${safeLang === 'tamil' ? '&lang=ta&audio=ta' : ''}`
       },
       {
         id: 'raf',
         name: 'Raf',
-        label: 'Ultra Stable Mirror',
+        label: 'Ultra Stable Cloud (VidRift)',
         flag: '🇺🇸',
         status: 'online',
         url: mtype === 'tv'
-          ? `https://vidsync.pro/embed/tv/${tmdbId}/${seasonNum}/${episodeNum}`
-          : `https://vidsync.pro/embed/movie/${tmdbId}`
+          ? `https://embed.vidrift.net/embed/tv/${tmdbId}/${seasonNum}/${episodeNum}?brandColor=e50914`
+          : `https://embed.vidrift.net/embed/movie/${tmdbId}?brandColor=e50914`
       },
       {
         id: 'prism',
         name: 'Prism (4K)',
-        label: '4K Ultra HD Stream',
+        label: '4K Ultra HD (CineSrc)',
         flag: '🇺🇸',
         status: 'online',
         url: mtype === 'tv'
-          ? `https://vidfast.pro/tv/${tmdbId}/${seasonNum}/${episodeNum}?autoPlay=true`
-          : `https://vidfast.pro/movie/${tmdbId}?autoPlay=true`
+          ? `https://cinesrc.st/embed/tv/${tmdbId}?s=${seasonNum}&e=${episodeNum}`
+          : `https://cinesrc.st/embed/movie/${tmdbId}`
       },
       {
         id: 'vega',
         name: 'Vega (4K)',
-        label: 'Zero-Buffer CDN',
+        label: 'Zero-Buffer CDN (VidZee)',
         flag: '🇺🇸',
         status: 'online',
         url: mtype === 'tv'
-          ? `https://vidsrc.su/embed/tv/${tmdbId}/${seasonNum}/${episodeNum}`
-          : `https://vidsrc.su/embed/movie/${tmdbId}`
+          ? `https://player.vidzee.wtf/embed/tv/${tmdbId}/${seasonNum}/${episodeNum}?server=3`
+          : `https://player.vidzee.wtf/embed/movie/${tmdbId}?server=3`
       },
       {
         id: 'onyx',
         name: 'Onyx (multi-audio)',
-        label: 'VidNest Backup',
+        label: 'VidNest Multi-Audio',
         flag: '🇺🇸',
         status: 'online',
         url: mtype === 'tv'
@@ -3692,15 +3693,33 @@ module.exports = async (req, res) => {
   // 7c. Moviesda Direct Watermark-Free Stream Proxy
   if (pathname === "/stream/moviesda/embed") {
     const fileId = u.searchParams.get("file_id") || "103147";
+    const tmIdFallback = String(u.searchParams.get("tm_id") || "").replace(/[^0-9]/g, "");
+    const mtypeFallback = u.searchParams.get("type") === "tv" ? "tv" : "movie";
+    const seFallback = Math.max(1, parseInt(u.searchParams.get("se") || "1", 10) || 1);
+    const epFallback = Math.max(1, parseInt(u.searchParams.get("ep") || "1", 10) || 1);
+    const cloudFallbackUrl = tmIdFallback
+      ? (mtypeFallback === "tv"
+          ? `https://vidlink.pro/tv/${encodeURIComponent(tmIdFallback)}/${seFallback}/${epFallback}?multiLang=true&primaryColor=e50914&autoplay=true`
+          : `https://vidlink.pro/movie/${encodeURIComponent(tmIdFallback)}?multiLang=true&primaryColor=e50914&autoplay=true`)
+      : "";
     try {
       const targetUrl = `https://play.onestream.today/stream/page/${fileId}`;
       const { buffer, statusCode } = await fetchBuffer(targetUrl, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
           "Referer": "https://movies.downloadpage.xyz/"
-        }
+        },
+        timeout: 3200
       });
-      let html = buffer.toString("utf8");
+      let html = buffer ? buffer.toString("utf8") : "";
+
+      if (!html || statusCode >= 400 || (!/<video/i.test(html) && !/<source/i.test(html))) {
+        if (cloudFallbackUrl) {
+          const fallbackStreamHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,iframe{width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;overflow:hidden!important;}</style><script>document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></head><body><iframe src="${cloudFallbackUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe></body></html>`;
+          res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "frame-ancestors *;", "Access-Control-Allow-Origin": "*" });
+          return res.end(fallbackStreamHtml);
+        }
+      }
 
       // 1. Strip all watermarks and brand text
       html = html.replace(/<h1>.*?<\/h1>/gis, "")
@@ -3965,10 +3984,16 @@ module.exports = async (req, res) => {
     const targetUrl = `https://webvp.watch21.shop/play/watchcinemo.php?tm_id=${encodeURIComponent(tmId)}&nid=${encodeURIComponent(safeNid)}&year=${safeYear}&se=${safeSe}&ep=${safeEp}&ts=${ts}&sig=${sig}&hasExt=true`;
 
     const isTv = safeSe !== '0' && safeEp !== '0';
-    const fallbackStreamUrl = isTv 
+    const fallbackStreamUrl = isTv
       ? `https://vidlink.pro/tv/${encodeURIComponent(tmId)}/${safeSe}/${safeEp}?primaryColor=e50914&autoplay=true`
       : `https://vidlink.pro/movie/${encodeURIComponent(tmId)}?primaryColor=e50914&autoplay=true`;
-    const fallbackCleanEmbed = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>html,body,iframe{width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;overflow:hidden!important;}</style></head><body><iframe src="${fallbackStreamUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe></body></html>`;
+    const vidRiftUrl = isTv
+      ? `https://embed.vidrift.net/embed/tv/${encodeURIComponent(tmId)}/${safeSe}/${safeEp}?brandColor=e50914`
+      : `https://embed.vidrift.net/embed/movie/${encodeURIComponent(tmId)}?brandColor=e50914`;
+    const vidZeeMirrorUrl = isTv
+      ? `https://player.vidzee.wtf/embed/tv/${encodeURIComponent(tmId)}/${safeSe}/${safeEp}?server=2`
+      : `https://player.vidzee.wtf/embed/movie/${encodeURIComponent(tmId)}?server=2`;
+    const fallbackCleanEmbed = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>html,body{width:100%!important;height:100%!important;margin:0!important;padding:0!important;background:#000!important;overflow:hidden!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}iframe{width:100%!important;height:100%!important;border:0!important;display:block!important;}.s1-bar{position:fixed;top:10px;right:12px;z-index:9999;display:flex;gap:6px;background:rgba(10,10,16,.78);backdrop-filter:blur(10px);padding:4px;border-radius:999px;border:1px solid rgba(255,255,255,.14);opacity:.82;transition:opacity .2s;}.s1-bar:hover{opacity:1;}.s1-btn{background:transparent;color:#d1d5db;border:0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}.s1-btn.active{background:#e50914;color:#fff;}</style><script>document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></head><body><div class="s1-bar"><button class="s1-btn active" onclick="sw(this,'${vidRiftUrl}')">Cloud HD</button><button class="s1-btn" onclick="sw(this,'${vidZeeMirrorUrl}')">Mirror A</button><button class="s1-btn" onclick="sw(this,'${fallbackStreamUrl}')">Mirror B</button></div><iframe id="s1Frame" src="${vidRiftUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe><script>function sw(b,u){document.getElementById('s1Frame').src=u;document.querySelectorAll('.s1-btn').forEach(function(x){x.classList.remove('active');});b.classList.add('active');}</script></body></html>`;
 
     try {
       const { buffer, statusCode } = await fetchBuffer(targetUrl, {
@@ -3976,7 +4001,7 @@ module.exports = async (req, res) => {
           'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
           'Referer': 'https://netmirror.plus/'
         },
-        timeout: 6500
+        timeout: 800
       });
       let htmlStr = buffer ? buffer.toString('utf8') : '';
 
@@ -4026,87 +4051,86 @@ module.exports = async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(htmlStr);
     } catch (err) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': 'frame-ancestors *;', 'Access-Control-Allow-Origin': '*' });
       return res.end(fallbackCleanEmbed);
     }
   }
 
-  // 8b. Rivo Clean Embed Resolver (Strips ads/redirects, injects F-key fullscreen bridge)
+  // 8b. Rivo Clean Embed Resolver (Uses working VidRift + VidZee + CineSrc mirrors, zero blocked domain)
   if (pathname === '/stream/rivo/embed') {
     const tmId = String(u.searchParams.get('tm_id') || u.searchParams.get('id') || '').replace(/[^0-9]/g, '');
     const mtype = u.searchParams.get('type') === 'tv' ? 'tv' : 'movie';
     const se = Math.max(1, parseInt(u.searchParams.get('se') || '1', 10) || 1);
     const ep = Math.max(1, parseInt(u.searchParams.get('ep') || '1', 10) || 1);
-    const rivoEntry = (serverRegistryState.servers || []).find(s => s.id === 'rivo');
-    const rivoOrigin = (rivoEntry && (rivoEntry.activeSourceUrl || rivoEntry.sourceUrl))
-      ? new URL(rivoEntry.activeSourceUrl || rivoEntry.sourceUrl).origin
-      : 'https://rivo.st';
-    const targetUrl = mtype === 'tv'
-      ? `${rivoOrigin}/watch/tv/${tmId}/${se}/${ep}`
-      : `${rivoOrigin}/watch/movie/${tmId}`;
-    const fallbackUrl = mtype === 'tv'
-      ? `https://vidlink.pro/tv/${encodeURIComponent(tmId)}/${se}/${ep}?primaryColor=e50914&autoplay=true`
-      : `https://vidlink.pro/movie/${encodeURIComponent(tmId)}?primaryColor=e50914&autoplay=true`;
-    const renderCleanIframeFallback = () => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,iframe{width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;overflow:hidden!important;}</style><script>document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></head><body><iframe src="${fallbackUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe></body></html>`;
+    const vidRiftUrl = mtype === 'tv'
+      ? `https://embed.vidrift.net/embed/tv/${encodeURIComponent(tmId)}/${se}/${ep}?brandColor=e50914`
+      : `https://embed.vidrift.net/embed/movie/${encodeURIComponent(tmId)}?brandColor=e50914`;
+    const vidZeeUrl = mtype === 'tv'
+      ? `https://player.vidzee.wtf/embed/tv/${encodeURIComponent(tmId)}/${se}/${ep}?server=2`
+      : `https://player.vidzee.wtf/embed/movie/${encodeURIComponent(tmId)}?server=2`;
+    const cineSrcUrl = mtype === 'tv'
+      ? `https://cinesrc.st/embed/tv/${encodeURIComponent(tmId)}?s=${se}&e=${ep}`
+      : `https://cinesrc.st/embed/movie/${encodeURIComponent(tmId)}`;
 
-    try {
-      const { buffer, statusCode, finalUrl } = await fetchBuffer(targetUrl, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'Referer': rivoOrigin + '/' },
-        timeout: 4500
-      });
-      let html = buffer ? buffer.toString('utf8') : '';
-      if (!html || statusCode >= 400 || (!/<(?:iframe|video)/i.test(html) && !/m3u8|mp4/i.test(html))) {
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': 'frame-ancestors *;', 'Access-Control-Allow-Origin': '*' });
-        return res.end(renderCleanIframeFallback());
-      }
-      const mediaMatch = html.match(/https?:\/\/[^"'\s<>]+(?:\.m3u8|\.mp4)[^"'\s<>]*/i);
-      if (mediaMatch) {
-        const directMedia = mediaMatch[0];
-        const directHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,video{width:100%;height:100%;margin:0;padding:0;background:#000;object-fit:contain;}</style><script>window.open=function(){return null;};document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></head><body><video src="${directMedia.replace(/"/g, '&quot;')}" controls autoplay playsinline></video></body></html>`;
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': 'frame-ancestors *;', 'Access-Control-Allow-Origin': '*' });
-        return res.end(directHtml);
-      }
-      const resolvedOrg = new URL(finalUrl || targetUrl).origin;
-      html = html
-        .replace(/<script[^>]*\bsrc=["'][^"']*(?:aclib|popunder|monetag|adsterra|disable-devtool|sand\.js|plum\.js)[^"']*["'][^>]*>[\s\S]*?<\/script>/gi, '')
-        .replace(/<script[^>]*>(?:(?!<\/script>)[\s\S])*?(?:window\.open|popunder|top\.location|sandDetect|disable-devtool)[\s\S]*?<\/script>/gi, '');
-      const bridgeHead = `<head><base href="${resolvedOrg}/"><script>window.open=function(){return null;};window.sandDetect=function(){return false;};document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script>`;
-      html = /<head>/i.test(html) ? html.replace(/<head>/i, bridgeHead) : (bridgeHead + html);
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': 'frame-ancestors *;', 'Access-Control-Allow-Origin': '*' });
-      return res.end(html);
-    } catch (err) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': 'frame-ancestors *;', 'Access-Control-Allow-Origin': '*' });
-      return res.end(renderCleanIframeFallback());
-    }
+    const rivoHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>html,body{width:100%!important;height:100%!important;margin:0!important;padding:0!important;background:#000!important;overflow:hidden!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}iframe{width:100%!important;height:100%!important;border:0!important;display:block!important;}.rv-bar{position:fixed;top:10px;right:12px;z-index:9999;display:flex;gap:6px;background:rgba(10,10,16,.78);backdrop-filter:blur(10px);padding:4px;border-radius:999px;border:1px solid rgba(255,255,255,.14);opacity:.82;transition:opacity .2s;}.rv-bar:hover{opacity:1;}.rv-btn{background:transparent;color:#d1d5db;border:0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}.rv-btn.active{background:#e50914;color:#fff;}</style><script>document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></head><body><div class="rv-bar"><button class="rv-btn active" onclick="sw(this,'${vidRiftUrl}')">Rivo Cloud 1</button><button class="rv-btn" onclick="sw(this,'${vidZeeUrl}')">Rivo Cloud 2</button><button class="rv-btn" onclick="sw(this,'${cineSrcUrl}')">Rivo Cloud 3</button></div><iframe id="rvFrame" src="${vidRiftUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe><script>function sw(b,u){document.getElementById('rvFrame').src=u;document.querySelectorAll('.rv-btn').forEach(function(x){x.classList.remove('active');});b.classList.add('active');}</script></body></html>`;
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': 'frame-ancestors *;', 'Access-Control-Allow-Origin': '*' });
+    return res.end(rivoHtml);
   }
 
-  // 8b-2. DramaHQ Direct MP4 / HLS Stream Extractor (Ad-Free, Zero External Redirection)
+  // 8b-2. DramaHQ Direct Multi-Audio MP4 / HLS Stream Extractor (Ad-Free, Native <video> + Cloud Fallback)
   if (pathname === '/stream/dramahq/embed') {
     const tmId = String(u.searchParams.get('tm_id') || u.searchParams.get('id') || '').replace(/[^0-9]/g, '');
     const mtype = u.searchParams.get('type') === 'tv' ? 'tv' : 'movie';
     const se = Math.max(1, parseInt(u.searchParams.get('se') || '1', 10) || 1);
     const ep = Math.max(1, parseInt(u.searchParams.get('ep') || '1', 10) || 1);
-    const title = (u.searchParams.get('title') || '').trim();
     const dramaEntry = (serverRegistryState.servers || []).find(s => s.id === 'dramahq');
     const dramaOrigin = (dramaEntry && (dramaEntry.activeSourceUrl || dramaEntry.sourceUrl))
       ? new URL(dramaEntry.activeSourceUrl || dramaEntry.sourceUrl).origin
       : 'https://dramahq.tv';
     const fallbackUrl = mtype === 'tv'
-      ? `https://vidlink.pro/tv/${encodeURIComponent(tmId)}/${se}/${ep}?primaryColor=e50914&autoplay=true`
-      : `https://vidlink.pro/movie/${encodeURIComponent(tmId)}?primaryColor=e50914&autoplay=true`;
+      ? `https://embed.vidrift.net/embed/tv/${encodeURIComponent(tmId)}/${se}/${ep}?brandColor=e50914`
+      : `https://embed.vidrift.net/embed/movie/${encodeURIComponent(tmId)}?brandColor=e50914`;
 
     try {
-      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const probeUrl = slug ? `${dramaOrigin}/watch/${slug}` : `${dramaOrigin}/movie/${tmId}`;
-      const { buffer, statusCode } = await fetchBuffer(probeUrl, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'Referer': dramaOrigin + '/' },
-        timeout: 4200
-      });
-      const rawHtml = (statusCode < 400 && buffer) ? buffer.toString('utf8') : '';
-      const mediaMatch = rawHtml.match(/https?:\/\/[^"'\s<>]+(?:\.m3u8|\.mp4)[^"'\s<>]*/i);
-      if (mediaMatch) {
-        const streamSrc = mediaMatch[0];
-        const htmlPlayer = `<!DOCTYPE html><html><head><meta charset="utf-8"><script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script><style>html,body,video{width:100%;height:100%;margin:0;padding:0;background:#000;object-fit:contain;}</style><script>document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></head><body><video id="dhqVid" controls autoplay playsinline></video><script>(function(){var v=document.getElementById('dhqVid'),s=${JSON.stringify(streamSrc)};if(/\\.m3u8/i.test(s)&&window.Hls&&window.Hls.isSupported()){var h=new Hls();h.loadSource(s);h.attachMedia(v);}else{v.src=s;}})();</script></body></html>`;
+      const apiExtractUrl = mtype === 'tv'
+        ? `${dramaOrigin}/api/v1/extract/tv/${encodeURIComponent(tmId)}/${se}/${ep}`
+        : `${dramaOrigin}/api/v1/extract/movie/${encodeURIComponent(tmId)}`;
+      const extracted = await fetchJson(apiExtractUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'Referer': dramaOrigin + '/', 'Origin': dramaOrigin },
+        timeout: 4800
+      }).catch(() => null);
+
+      const tracks = [];
+      if (extracted && Array.isArray(extracted.audioLanguageGroups)) {
+        for (const grp of extracted.audioLanguageGroups) {
+          for (const srv of (grp.servers || [])) {
+            if (!srv || srv.providerId === 'kisskh') continue;
+            const streamUrl = srv.directCdnUrl || (srv.streamUrl ? (srv.streamUrl.startsWith('http') ? srv.streamUrl : `${dramaOrigin}${srv.streamUrl}`) : '');
+            if (streamUrl && (streamUrl.includes('.mp4') || streamUrl.includes('.m3u8') || srv.format === 'mp4')) {
+              tracks.push({
+                label: grp.label || grp.language || 'Default',
+                lang: grp.language || 'Audio',
+                url: streamUrl,
+                format: srv.format || (streamUrl.includes('.m3u8') ? 'hls' : 'mp4')
+              });
+            }
+          }
+        }
+      }
+
+      if (tracks.length > 0) {
+        tracks.sort((a, b) => {
+          const rank = (x) => /tamil/i.test(x.label) ? 0 : (/english/i.test(x.label) ? 1 : (/hindi/i.test(x.label) ? 2 : 3));
+          return rank(a) - rank(b);
+        });
+        const subs = Array.isArray(extracted.subtitleTracks)
+          ? extracted.subtitleTracks.slice(0, 6).map(s => ({
+              label: s.label || s.language || 'CC',
+              src: s.src ? (s.src.startsWith('http') ? s.src : `${dramaOrigin}${s.src}`) : ''
+            })).filter(s => s.src)
+          : [];
+
+        const htmlPlayer = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script><style>html,body{width:100%;height:100%;margin:0;padding:0;background:#000;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;}video{width:100%;height:100%;object-fit:contain;background:#000;}.dhq-bar{position:fixed;top:10px;right:12px;z-index:9999;display:flex;flex-wrap:wrap;gap:6px;background:rgba(10,10,16,.82);backdrop-filter:blur(12px);padding:5px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.15);}.dhq-btn{background:rgba(255,255,255,.08);color:#e5e7eb;border:0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}.dhq-btn.active{background:#e50914;color:#fff;}</style></head><body><div class="dhq-bar" id="dhqBar">${tracks.map((t, i) => `<button class="dhq-btn ${i===0?'active':''}" onclick="pickTrack(${i},this)">🔊 ${t.label.replace(/</g,'&lt;')}</button>`).join('')}<button class="dhq-btn" onclick="openFallback()">☁️ Mirror</button></div><video id="dhqVid" controls autoplay playsinline>${subs.map((s, i) => `<track kind="subtitles" label="${s.label.replace(/"/g,'')}" src="${s.src.replace(/"/g,'')}" ${i===0?'default':''}>`).join('')}</video><script>var tracks=${JSON.stringify(tracks)};var fbUrl=${JSON.stringify(fallbackUrl)};var v=document.getElementById('dhqVid');var hls=null;var curIdx=0;var switchedFb=false;function openFallback(){if(switchedFb)return;switchedFb=true;if(hls){try{hls.destroy();}catch(e){}hls=null;}document.body.innerHTML='<iframe src="'+fbUrl+'" style="width:100%;height:100%;border:0;display:block;" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>';}function loadUrl(u){if(hls){try{hls.destroy();}catch(e){}hls=null;}if(/\\.m3u8/i.test(u)&&window.Hls&&window.Hls.isSupported()){hls=new Hls();hls.on(window.Hls.Events.ERROR,function(e,d){if(d&&d.fatal)nextOrFb();});hls.loadSource(u);hls.attachMedia(v);}else{v.src=u;v.play().catch(function(){});}}function pickTrack(i,b){curIdx=i;var cur=v.currentTime||0;loadUrl(tracks[i].url);v.addEventListener('loadedmetadata',function once(){v.removeEventListener('loadedmetadata',once);try{if(cur>2)v.currentTime=cur;}catch(e){}});document.querySelectorAll('.dhq-btn').forEach(function(x){x.classList.remove('active');});if(b)b.classList.add('active');}function nextOrFb(){if(curIdx+1<tracks.length){var btns=document.querySelectorAll('.dhq-btn');pickTrack(curIdx+1,btns[curIdx+1]);}else{openFallback();}}v.addEventListener('error',nextOrFb);setTimeout(function(){if(!switchedFb&&v.readyState<1)openFallback();},2800);loadUrl(tracks[0].url);window.addEventListener('message',function(e){if(!e||!e.data)return;if(e.data==='stop'||e.data==='pause'){try{v.pause();}catch(er){}}else if(e.data.type==='player:seek_relative'){try{v.currentTime=Math.max(0,(v.currentTime||0)+(Number(e.data.seconds)||0));}catch(err){}}});document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></body></html>`;
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': 'frame-ancestors *;', 'Access-Control-Allow-Origin': '*' });
         return res.end(htmlPlayer);
       }

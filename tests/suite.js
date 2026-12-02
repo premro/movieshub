@@ -134,7 +134,7 @@ for (const m of global.MOVIE_CATALOG) {
   const streamEl = getMockEl("player-stream-iframe");
   const iframeSrc = streamEl.src || "";
   const iframeSrcdoc = streamEl.srcdoc || "";
-  const validStream = (iframeSrc && (iframeSrc.includes("vidsrc.su") || iframeSrc.includes("vidlink.pro") || iframeSrc.includes("vidfast.pro") || iframeSrc.includes("vidnest.fun") || iframeSrc.includes("vidmario.net"))) || (iframeSrcdoc && (iframeSrcdoc.includes("/stream/moviesda/embed") || iframeSrcdoc.includes("vidlink.pro") || iframeSrcdoc.includes("vidsrc")));
+  const validStream = (iframeSrc && (iframeSrc.includes("vidsrc.su") || iframeSrc.includes("vidlink.pro") || iframeSrc.includes("vidfast.pro") || iframeSrc.includes("vidfast.vc") || iframeSrc.includes("vidnest.fun") || iframeSrc.includes("vidmario.net"))) || (iframeSrcdoc && (iframeSrcdoc.includes("/stream/moviesda/embed") || iframeSrcdoc.includes("vidlink.pro") || iframeSrcdoc.includes("vidsrc")));
   if (!validStream) {
     playerStreamsOk = false;
   }

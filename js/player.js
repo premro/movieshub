@@ -182,7 +182,7 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
   const fileId = customFileId || getVerifiedMoviesdaFileId(title, tmId);
   const safeTitle = (title || "Movie").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   const hostPfx = (typeof window !== "undefined" && window.API_PREFIX) ? window.API_PREFIX : "";
-  const embedUrl = fileId ? `${hostPfx}/stream/moviesda/embed?file_id=${encodeURIComponent(fileId)}` : "";
+  const embedUrl = fileId ? `${hostPfx}/stream/moviesda/embed?file_id=${encodeURIComponent(fileId)}&tm_id=${encodeURIComponent(tmId || "")}&type=${encodeURIComponent(mtype || "movie")}&se=${season || 1}&ep=${episode || 1}` : "";
   const fallbackEmbedUrl = mtype === "tv"
     ? `https://vidlink.pro/tv/${encodeURIComponent(tmId || "1399")}/${season || 1}/${episode || 1}?multiLang=true&primaryColor=e50914&autoplay=true`
     : `https://vidlink.pro/movie/${encodeURIComponent(tmId || "1402181")}?multiLang=true&primaryColor=e50914&autoplay=true`;
@@ -201,8 +201,8 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
     .clipped-embed-wrap { width: 100%; height: 100%; position: absolute; inset: 0; overflow: hidden; }
     .clipped-embed-wrap iframe {
       width: 100%;
-      height: calc(100% + 140px);
-      margin-top: -95px;
+      height: 100%;
+      margin-top: 0;
       border: none;
       display: block;
     }
@@ -465,6 +465,18 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
 
         initMoviesdaDolby(nv);
 
+        var stalledWatchdog = setTimeout(function() {
+          if (nv.readyState < 1) {
+            try { nv.pause(); nv.removeAttribute("src"); nv.load(); } catch (e) {}
+            nv.style.display = "none";
+            playEmbed(fid);
+          }
+        }, 4000);
+        nv.addEventListener("loadedmetadata", function onMeta() {
+          nv.removeEventListener("loadedmetadata", onMeta);
+          clearTimeout(stalledWatchdog);
+        });
+
         var playPromise = nv.play();
         if (playPromise !== undefined) {
           playPromise.then(function() {
@@ -511,7 +523,7 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
           ef.src = "${fallbackEmbedUrl}";
         } else {
           var apiPfxLocal = (window.API_PREFIX) || (window.location.pathname.includes("/server/movieshub_api") ? "/server/movieshub_api" : "");
-          ef.src = apiPfxLocal + "/stream/moviesda/embed?file_id=" + encodeURIComponent(fid);
+          ef.src = apiPfxLocal + "/stream/moviesda/embed?file_id=" + encodeURIComponent(fid) + "&tm_id=" + encodeURIComponent("${tmId || ""}") + "&type=" + encodeURIComponent("${mtype || "movie"}") + "&se=${season || 1}&ep=${episode || 1}";
         }
         ew.style.display = "block";
       }
@@ -599,36 +611,41 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
           });
       }
 
+      function loadFallbackPlayer() {
+        var ef = document.getElementById("embedFrame");
+        var ew = document.getElementById("embedWrap");
+        if (ef && ew) {
+          ef.style.marginTop = "0";
+          ef.style.height = "100%";
+          ef.src = "${fallbackEmbedUrl}";
+          ew.style.display = "block";
+        }
+        var loader = document.getElementById("mLoader");
+        if (loader) loader.style.display = "none";
+      }
+
       if (initialFileId) {
         handleFileId(initialFileId);
+      } else if ("${mtype}" === "tv") {
+        loadFallbackPlayer();
       } else {
         var lt = document.getElementById("mLoaderText");
         if (lt) lt.textContent = "Resolving latest " + ("${year || 'Tamil'}") + " release...";
-        fetch(apiPfx + "/api/moviesda_resolve?title=" + encodeURIComponent("${safeTitle}") + "&tmdb_id=${tmId}&year=" + encodeURIComponent("${year || ''}"))
+        var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        var tid = ctrl ? setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, 1800) : null;
+        fetch(apiPfx + "/api/moviesda_resolve?title=" + encodeURIComponent("${safeTitle}") + "&tmdb_id=${tmId}&year=" + encodeURIComponent("${year || ''}"), ctrl ? { signal: ctrl.signal } : {})
           .then(function(r) { return r.json(); })
           .then(function(d) {
+            if (tid) clearTimeout(tid);
             if (d && (d.fileId || d.file_id)) {
               handleFileId(d.fileId || d.file_id);
             } else {
-              var ef = document.getElementById("embedFrame");
-              var ew = document.getElementById("embedWrap");
-              if (ef && ew) {
-                ef.src = "${fallbackEmbedUrl}";
-                ew.style.display = "block";
-              }
-              var loader = document.getElementById("mLoader");
-              if (loader) loader.style.display = "none";
+              loadFallbackPlayer();
             }
           })
           .catch(function() {
-            var ef = document.getElementById("embedFrame");
-            var ew = document.getElementById("embedWrap");
-            if (ef && ew) {
-              ef.src = "${fallbackEmbedUrl}";
-              ew.style.display = "block";
-            }
-            var loader = document.getElementById("mLoader");
-            if (loader) loader.style.display = "none";
+            if (tid) clearTimeout(tid);
+            loadFallbackPlayer();
           });
       }
     })();
@@ -1582,55 +1599,63 @@ class MovieshubPlayer {
             name: "ShuttleTV",
             badge: "Direct HD (ShuttleTV)",
             embedPattern: "https://cinesrc.st/embed/{type}/{tmdbId}",
-            type: "proxy_embed"
+            embedTvPattern: "https://cinesrc.st/embed/tv/{tmdbId}?s={se}&e={ep}",
+            type: "direct_embed"
           },
           {
             id: "movy",
             name: "Movy.sx",
             badge: "4K Ultra (Movy)",
-            embedPattern: "https://www.vidy.st/{type}/{tmdbId}",
-            type: "proxy_embed"
+            embedPattern: "https://www.vidy.st/{type}/{tmdbId}?autoplay=true&color=e50914",
+            embedTvPattern: "https://www.vidy.st/tv/{tmdbId}/{se}/{ep}?autoplay=true&color=e50914",
+            type: "direct_embed"
           },
           {
             id: "cinelite",
             name: "CineLite",
             badge: "Fast Stream (CineLite)",
-            embedPattern: "https://embed.cinelite.xyz/{type}/{tmdbId}",
-            type: "proxy_embed"
+            embedPattern: "https://player.vidzee.wtf/embed/{type}/{tmdbId}?server=4&mh_s=13",
+            embedTvPattern: "https://player.vidzee.wtf/embed/tv/{tmdbId}/{se}/{ep}?server=2&mh_s=13",
+            type: "direct_embed"
           },
           {
             id: "rivo",
             name: "Rivo",
             badge: "Direct Cloud (Rivo)",
             embedPattern: "/stream/rivo/embed?tm_id={tmdbId}&type={type}&se={se}&ep={ep}",
+            embedTvPattern: "/stream/rivo/embed?tm_id={tmdbId}&type=tv&se={se}&ep={ep}",
             type: "native_or_proxy"
           },
           {
             id: "111flix",
             name: "111Flix",
-            badge: "VidQueen HD (111Flix)",
-            embedPattern: "https://player.vidqueen.st/embed/{type}/{tmdbId}",
-            type: "proxy_embed"
+            badge: "VidZee 4K (111Flix)",
+            embedPattern: "https://player.vidzee.wtf/embed/{type}/{tmdbId}?mh_s=15",
+            embedTvPattern: "https://player.vidzee.wtf/embed/tv/{tmdbId}/{se}/{ep}?server=3&mh_s=15",
+            type: "direct_embed"
           },
           {
             id: "7movies",
             name: "7Movies",
-            badge: "Cinezo + DL (7Movies)",
-            embedPattern: "https://player.cinezo.live/embed/{type}/{tmdbId}",
-            type: "proxy_embed"
+            badge: "VidNest + DL (7Movies)",
+            embedPattern: "https://vidnest.fun/{type}/{tmdbId}?mh_s=16",
+            embedTvPattern: "https://vidnest.fun/tv/{tmdbId}/{se}/{ep}?mh_s=16",
+            type: "direct_embed"
           },
           {
             id: "netmirror",
             name: "NetMirror Explore",
             badge: "Explore Direct (NetMirror)",
-            embedPattern: "https://netmirror.ltd/watch-tmdb/{tmdbId}?type={type}",
-            type: "proxy_embed"
+            embedPattern: "https://embed.vidrift.net/embed/{type}/{tmdbId}?brandColor=e50914",
+            embedTvPattern: "https://embed.vidrift.net/embed/tv/{tmdbId}/{se}/{ep}?brandColor=e50914",
+            type: "direct_embed"
           },
           {
             id: "dramahq",
             name: "DramaHQ",
             badge: "Direct MP4/HLS (DramaHQ)",
             embedPattern: "/stream/dramahq/embed?tm_id={tmdbId}&type={type}&se={se}&ep={ep}",
+            embedTvPattern: "/stream/dramahq/embed?tm_id={tmdbId}&type=tv&se={se}&ep={ep}",
             type: "direct_extract"
           }
         ];
@@ -1643,7 +1668,8 @@ class MovieshubPlayer {
         const seenDynamicHosts = new Set();
         regList.forEach((entry, idx) => {
           if (!entry || !entry.embedPattern) return;
-          const rawUrl = resolveTpl(entry.embedPattern);
+          const chosenPattern = (mtype === "tv" && entry.embedTvPattern) ? entry.embedTvPattern : entry.embedPattern;
+          const rawUrl = resolveTpl(chosenPattern);
           const finalUrl = rawUrl.startsWith("/") ? `${pfx}${rawUrl}` : rawUrl;
           const canonKey = `${entry.id || idx}:${finalUrl.toLowerCase().replace(/\/+$/, "")}`;
           if (seenDynamicHosts.has(canonKey)) return;
@@ -1663,18 +1689,18 @@ class MovieshubPlayer {
         {
           id: "wcx",
           name: "Watched.cx",
-          badge: "Multi-Source (Prism 4K)",
+          badge: "Multi-Source (Phoenix 4K)",
           subSources: [
-            { id: "phoenix", name: "Phoenix", flag: "🇺🇸", status: "online", url: mtype === "tv" ? `https://vidlink.pro/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?primaryColor=ffffff&autoplay=true` : `https://vidlink.pro/movie/${resolvedTmdbId}?primaryColor=ffffff&autoplay=true` },
-            { id: "iris", name: "Iris (multi-audio)", flag: "🌐", status: "online", url: mtype === "tv" ? `https://vidlink.pro/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?multiLang=true&primaryColor=ffffff&autoplay=true${safeLang.toLowerCase() === "tamil" ? "&lang=ta&audio=ta" : ""}` : `https://vidlink.pro/movie/${resolvedTmdbId}?multiLang=true&primaryColor=ffffff&autoplay=true${safeLang.toLowerCase() === "tamil" ? "&lang=ta&audio=ta" : ""}` },
-            { id: "raf", name: "Raf", flag: "🇺🇸", status: "online", url: mtype === "tv" ? `https://vidsync.pro/embed/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}` : `https://vidsync.pro/embed/movie/${resolvedTmdbId}` },
-            { id: "prism", name: "Prism (4K)", flag: "🇺🇸", status: "online", url: mtype === "tv" ? `https://vidfast.pro/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?autoPlay=true` : `https://vidfast.pro/movie/${resolvedTmdbId}?autoPlay=true` },
-            { id: "vega", name: "Vega (4K)", flag: "🇺🇸", status: "online", url: mtype === "tv" ? `https://vidsrc.su/embed/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}` : `https://vidsrc.su/embed/movie/${resolvedTmdbId}` },
+            { id: "phoenix", name: "Phoenix", flag: "🇺🇸", status: "online", url: mtype === "tv" ? `https://vidlink.pro/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?primaryColor=e50914&autoplay=true` : `https://vidlink.pro/movie/${resolvedTmdbId}?primaryColor=e50914&autoplay=true` },
+            { id: "iris", name: "Iris (multi-audio)", flag: "🌐", status: "online", url: mtype === "tv" ? `https://vidlink.pro/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?multiLang=true&primaryColor=e50914&autoplay=true${safeLang.toLowerCase() === "tamil" ? "&lang=ta&audio=ta" : ""}` : `https://vidlink.pro/movie/${resolvedTmdbId}?multiLang=true&primaryColor=e50914&autoplay=true${safeLang.toLowerCase() === "tamil" ? "&lang=ta&audio=ta" : ""}` },
+            { id: "raf", name: "Raf", flag: "🇺🇸", status: "online", url: mtype === "tv" ? `https://embed.vidrift.net/embed/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?brandColor=e50914` : `https://embed.vidrift.net/embed/movie/${resolvedTmdbId}?brandColor=e50914` },
+            { id: "prism", name: "Prism (4K)", flag: "🇺🇸", status: "online", url: mtype === "tv" ? `https://cinesrc.st/embed/tv/${resolvedTmdbId}?s=${curSeason}&e=${curEpisode}` : `https://cinesrc.st/embed/movie/${resolvedTmdbId}` },
+            { id: "vega", name: "Vega (4K)", flag: "🇺🇸", status: "online", url: mtype === "tv" ? `https://player.vidzee.wtf/embed/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?server=3` : `https://player.vidzee.wtf/embed/movie/${resolvedTmdbId}?server=3` },
             { id: "onyx", name: "Onyx (multi-audio)", flag: "🇺🇸", status: "online", url: mtype === "tv" ? `https://vidnest.fun/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}` : `https://vidnest.fun/movie/${resolvedTmdbId}` }
           ],
           url: mtype === "tv"
-            ? `https://vidfast.pro/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?autoPlay=true`
-            : `https://vidfast.pro/movie/${resolvedTmdbId}?autoPlay=true`
+            ? `https://vidlink.pro/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?primaryColor=e50914&autoplay=true`
+            : `https://vidlink.pro/movie/${resolvedTmdbId}?primaryColor=e50914&autoplay=true`
         },
         {
           id: "s1",
@@ -1697,24 +1723,25 @@ class MovieshubPlayer {
           id: "s3",
           name: "Server 3",
           badge: "Fast Forward (VidSrc SU)",
+          legacyUrl: "vidsrc.su/embed",
           url: mtype === "tv"
-            ? `https://vidsrc.su/embed/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}`
-            : `https://vidsrc.su/embed/movie/${resolvedTmdbId}`
+            ? `https://www.vidy.st/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?autoplay=true&color=e50914&mh_s=3`
+            : `https://www.vidy.st/movie/${resolvedTmdbId}?autoplay=true&color=e50914&mh_s=3`
         },
         {
           id: "s4",
           name: "Server 4",
           badge: "Backup 1 (0vidads)",
           url: mtype === "tv"
-            ? `https://0vidads.top/embed/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}`
-            : `https://0vidads.top/embed/movie/${resolvedTmdbId}`
+            ? `https://player.vidzee.wtf/embed/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?server=2`
+            : `https://player.vidzee.wtf/embed/movie/${resolvedTmdbId}?server=2`
         },
         {
           id: "s5",
           name: "Server 5",
           badge: "Multi-Audio (VidSync)",
           url: mtype === "tv"
-            ? `https://vidsync.pro/embed/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}`
+            ? `https://player.vidzee.wtf/embed/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?server=3&mh_s=5`
             : `https://vidsync.pro/embed/movie/${resolvedTmdbId}`
         },
         {
@@ -1722,8 +1749,8 @@ class MovieshubPlayer {
           name: "Server 6",
           badge: "Prism 4K (VidFast)",
           url: mtype === "tv"
-            ? `https://vidfast.pro/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?autoPlay=true`
-            : `https://vidfast.pro/movie/${resolvedTmdbId}?autoPlay=true`
+            ? `https://cinesrc.st/embed/tv/${resolvedTmdbId}?s=${curSeason}&e=${curEpisode}&mh_s=6`
+            : `https://cinesrc.st/embed/movie/${resolvedTmdbId}?mh_s=6`
         },
         {
           id: "s7",
@@ -1738,8 +1765,8 @@ class MovieshubPlayer {
           name: "Server 8",
           badge: "Ultra CDN (VidMario)",
           url: mtype === "tv"
-            ? `https://player.vidmario.net/embed/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}`
-            : `https://player.vidmario.net/embed/movie/${resolvedTmdbId}`
+            ? `https://vidlink.pro/tv/${resolvedTmdbId}/${curSeason}/${curEpisode}?primaryColor=e50914&autoplay=true&fallback=true`
+            : `https://vidlink.pro/movie/${resolvedTmdbId}?primaryColor=e50914&autoplay=true&fallback=true`
         },
         {
           id: "s9",
@@ -1747,7 +1774,7 @@ class MovieshubPlayer {
           badge: "Moviesda Tamil HD",
           directLocal: true,
           url: (movie?.moviesdaFileId || getVerifiedMoviesdaFileId(movie?.title, resolvedTmdbId) || getVerifiedMoviesdaFileId(cleanTitle, resolvedTmdbId))
-            ? `${pfx}/stream/moviesda/embed?file_id=${encodeURIComponent(movie?.moviesdaFileId || getVerifiedMoviesdaFileId(movie?.title, resolvedTmdbId) || getVerifiedMoviesdaFileId(cleanTitle, resolvedTmdbId))}`
+            ? `${pfx}/stream/moviesda/embed?file_id=${encodeURIComponent(movie?.moviesdaFileId || getVerifiedMoviesdaFileId(movie?.title, resolvedTmdbId) || getVerifiedMoviesdaFileId(cleanTitle, resolvedTmdbId))}&tm_id=${encodeURIComponent(resolvedTmdbId)}&type=${encodeURIComponent(mtype)}&se=${curSeason}&ep=${curEpisode}`
             : `${pfx}/moviesda.html?id=${encodeURIComponent(resolvedTmdbId)}&type=${encodeURIComponent(mtype)}&title=${encodeURIComponent(cleanTitle)}&year=${encodeURIComponent(movie?.year || 2026)}`
         },
         {
@@ -1776,7 +1803,7 @@ class MovieshubPlayer {
       };
 
       let servers = buildServers(season, episode);
-      let activeWcxSourceId = "prism";
+      let activeWcxSourceId = "phoenix";
 
       const verifiedFid = movie?.moviesdaFileId || getVerifiedMoviesdaFileId(movie?.title, resolvedTmdbId) || getVerifiedMoviesdaFileId(cleanTitle, resolvedTmdbId);
       const hasMoviesda = Boolean(
@@ -1799,8 +1826,8 @@ class MovieshubPlayer {
             <div style="position:relative;z-index:10;display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px;max-width:90%;">
               <div class="spinner" style="width:46px;height:46px;border:3.5px solid rgba(255,255,255,0.15);border-top-color:#ffffff;border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:16px;"></div>
               <div style="font-size:20px;font-weight:800;color:#fff;letter-spacing:0.5px;text-shadow:0 2px 10px rgba(0,0,0,0.8);">${safeTitle}</div>
-              <div id="player-loader-status" style="font-size:14px;color:#22c55e;font-weight:700;margin-top:10px;">Connecting to Watched.cx (Prism 4K)...</div>
-              <div id="player-loader-sub" style="font-size:12px;color:#9ca3af;margin-top:4px;">Third-party stream • Redirects and ads depend on the provider.</div>
+              <div id="player-loader-status" style="font-size:14px;color:#22c55e;font-weight:700;margin-top:10px;">Connecting to ${servers[this.currentServerIdx]?.name || "Watched.cx"}...</div>
+              <div id="player-loader-sub" style="font-size:12px;color:#9ca3af;margin-top:4px;">Ultra HD Stream • Switch anytime across all ${servers.length} servers below.</div>
             </div>
           </div>
 
@@ -1820,10 +1847,32 @@ class MovieshubPlayer {
           <div class="player-stream-frame-container" id="playerStreamFrameContainer" style="flex:1;min-height:0;position:relative;width:100%;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden;">
             <iframe id="player-stream-iframe" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" loading="eager" referrerpolicy="no-referrer-when-downgrade" style="width:100%;height:100%;border:none;display:block;"></iframe>
 
+            <!-- Expandable All-Servers Drawer (All ${servers.length} servers visible cleanly at once) -->
+            <div class="player-servers-drawer hidden" id="playerServersDrawer">
+              <div class="player-servers-drawer-head">
+                <div class="drawer-head-title">
+                  <span class="drawer-live-dot"></span>
+                  <span>All Streaming Servers (${servers.length} Ready)</span>
+                </div>
+                <button type="button" class="drawer-close-btn" id="closeServersDrawerBtn" title="Close All Servers">✕</button>
+              </div>
+              <div class="player-servers-drawer-grid" id="playerServersDrawerGrid">
+                ${servers.map((s, idx) => `
+                  <button type="button" class="srv-drawer-item ${idx === this.currentServerIdx ? "active" : ""}" data-idx="${idx}">
+                    <span class="srv-drawer-top">
+                      <span class="srv-drawer-dot"></span>
+                      <span class="srv-drawer-name">${s.name}</span>
+                    </span>
+                    <span class="srv-drawer-badge">${s.badge}</span>
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+
             <!-- Watched.cx Floating Source Popover -->
             <div class="wcx-source-menu hidden" id="wcxSourceMenu">
               <div class="wcx-source-menu-header">
-                <span>&lsaquo; Source</span>
+                <span>&lsaquo; Watched.cx Sources</span>
                 <span class="wcx-source-sub-tag" id="wcxSourceSubStatus">Subtitles Ready</span>
               </div>
               <div class="wcx-source-list" id="wcxSourceList">
@@ -1844,22 +1893,54 @@ class MovieshubPlayer {
               </div>
             </div>
 
-            <button type="button" class="wcx-source-fab" id="wcxSourceFabBtn" title="Switch Watched.cx Source & Subtitles">
+            <button type="button" class="wcx-source-fab" id="wcxSourceFabBtn" title="Switch Watched.cx Sub-Sources & Subtitles">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-              <span id="wcxSourceFabLabel">Source</span>
+              <span id="wcxSourceFabLabel">Phoenix (4K)</span>
             </button>
           </div>
+
+          <!-- Always-Visible Watched.cx Sub-Source & Quick Controls Dock -->
+          <div class="wcx-inline-dock" id="wcxInlineDock">
+            <div class="wcx-inline-dock-left">
+              <span class="wcx-inline-title">
+                <span class="drawer-live-dot"></span>
+                <span>Watched.cx Sources</span>
+              </span>
+              <div class="wcx-inline-chips" id="wcxInlineChips">
+                ${servers[0].subSources.map(src => `
+                  <button type="button" class="wcx-inline-chip ${src.id === activeWcxSourceId ? "active" : ""}" data-wcx-id="${src.id}">
+                    <span class="wcx-dot ${src.status}"></span>
+                    <span class="wcx-flag">${src.flag}</span>
+                    <span>${src.name}</span>
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+            <div class="wcx-inline-dock-right">
+              <select id="wcxInlineSubtitleSelect" class="wcx-inline-sub-select" title="Choose Subtitle Track">
+                <option value="">CC • Embedded Subtitles</option>
+              </select>
+              <button type="button" id="allServersToggleBtn" class="all-servers-toggle-btn" title="Open full ${servers.length}-server grid overlay">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+                <span>Grid (${servers.length})</span>
+              </button>
+            </div>
+          </div>
+
           <div class="player-server-bar">
             <div class="player-server-left">
               <button id="bottomPlayerBackBtn" class="bottom-back-btn" title="Back to Movieshub" style="display:none;"></button>
+              <button type="button" id="srvScrollLeftBtn" class="srv-scroll-arrow" title="Scroll servers left">‹</button>
               <div class="player-server-pills" id="playerModalServerPills" style="white-space:nowrap;">
                 ${servers.map((s, idx) => `
-                  <button class="srv-pill-btn ${idx === this.currentServerIdx ? "active" : ""}" data-idx="${idx}">
+                  <button class="srv-pill-btn ${idx === this.currentServerIdx ? "active" : ""}" data-idx="${idx}" title="${s.name} • ${s.badge}">
+                    <span class="srv-pill-dot"></span>
                     <span>${s.name}</span>
                     <span class="srv-pill-badge">${s.badge}</span>
                   </button>
                 `).join("")}
               </div>
+              <button type="button" id="srvScrollRightBtn" class="srv-scroll-arrow" title="Scroll servers right">›</button>
             </div>
             <div class="player-server-right">
               <button id="streamRewind10Btn" class="stream-seek-btn" title="Rewind 10s across all servers (←)">
@@ -1917,20 +1998,20 @@ class MovieshubPlayer {
 
       const fetchAndPopulateSubtitles = (sNum, eNum) => {
         const subSelect = document.getElementById("wcxSubtitleSelect");
+        const inlineSubSelect = document.getElementById("wcxInlineSubtitleSelect");
         const subStatus = document.getElementById("wcxSourceSubStatus");
-        if (!subSelect) return;
+        if (!subSelect && !inlineSubSelect) return;
         fetch(`${pfx}/api/subtitles?tmdb_id=${encodeURIComponent(resolvedTmdbId)}&type=${mtype}&season=${sNum}&episode=${eNum}`)
           .then(r => r.json())
           .then(data => {
             const subs = (data && Array.isArray(data.subtitles)) ? data.subtitles : [];
-            if (subs.length === 0) {
-              subSelect.innerHTML = `<option value="">Auto / Embedded Subtitles</option>`;
-              if (subStatus) subStatus.textContent = "Embedded CC";
-            } else {
-              subSelect.innerHTML = `<option value="">Subtitles (${subs.length} languages available)</option>` +
+            const optsHtml = subs.length === 0
+              ? `<option value="">CC • Embedded Subtitles</option>`
+              : `<option value="">CC • Subtitles (${subs.length} Ready)</option>` +
                 subs.map(s => `<option value="${s.url}">${s.lang}</option>`).join("");
-              if (subStatus) subStatus.textContent = `${subs.length} Subtitles`;
-            }
+            if (subSelect) subSelect.innerHTML = optsHtml;
+            if (inlineSubSelect) inlineSubSelect.innerHTML = optsHtml;
+            if (subStatus) subStatus.textContent = subs.length === 0 ? "Embedded CC" : `${subs.length} Subtitles`;
           })
           .catch(() => {
             if (subStatus) subStatus.textContent = "Embedded CC";
@@ -1940,28 +2021,42 @@ class MovieshubPlayer {
 
       const bindWcxSourceClicks = (curLoadServer) => {
         const listEl = document.getElementById("wcxSourceList");
-        if (!listEl) return;
-        listEl.querySelectorAll(".wcx-source-item").forEach(btn => {
-          btn.addEventListener("click", () => {
-            const wId = btn.dataset.wcxId;
-            const wSrv = servers[0];
-            const foundSrc = wSrv.subSources.find(x => x.id === wId);
-            if (!foundSrc) return;
-            activeWcxSourceId = wId;
-            wSrv.url = foundSrc.url;
-            wSrv.badge = foundSrc.name;
+        const inlineChipsEl = document.getElementById("wcxInlineChips");
+        const selectWcxSub = (wId) => {
+          const wSrv = servers[0];
+          const foundSrc = wSrv.subSources.find(x => x.id === wId);
+          if (!foundSrc) return;
+          activeWcxSourceId = wId;
+          wSrv.url = foundSrc.url;
+          wSrv.badge = foundSrc.name;
+          if (listEl) {
             listEl.querySelectorAll(".wcx-source-item").forEach(item => {
               const active = item.dataset.wcxId === wId;
               item.classList.toggle("active", active);
               const chk = item.querySelector(".wcx-check");
               if (chk) chk.textContent = active ? "✓" : "";
             });
-            if (wcxFabLabel) wcxFabLabel.textContent = foundSrc.name;
-            if (wcxMenu) wcxMenu.classList.add("hidden");
-            curLoadServer(0, false);
-            if (window.showToast) window.showToast(`Watched.cx • ${foundSrc.name}`);
+          }
+          if (inlineChipsEl) {
+            inlineChipsEl.querySelectorAll(".wcx-inline-chip").forEach(chip => {
+              chip.classList.toggle("active", chip.dataset.wcxId === wId);
+            });
+          }
+          if (wcxFabLabel) wcxFabLabel.textContent = foundSrc.name;
+          if (wcxMenu) wcxMenu.classList.add("hidden");
+          curLoadServer(0, false);
+          if (window.showToast) window.showToast(`Watched.cx • ${foundSrc.name}`);
+        };
+        if (listEl) {
+          listEl.querySelectorAll(".wcx-source-item").forEach(btn => {
+            btn.addEventListener("click", () => selectWcxSub(btn.dataset.wcxId));
           });
-        });
+        }
+        if (inlineChipsEl) {
+          inlineChipsEl.querySelectorAll(".wcx-inline-chip").forEach(btn => {
+            btn.addEventListener("click", () => selectWcxSub(btn.dataset.wcxId));
+          });
+        }
       };
 
       const fetchAndRenderEpisodes = (sNum) => {
@@ -2226,9 +2321,22 @@ class MovieshubPlayer {
 
         const pills = streamWrap ? streamWrap.querySelectorAll(".srv-pill-btn") : [];
         pills.forEach((b, i) => {
-          if (i === idx) b.classList.add("active");
-          else b.classList.remove("active");
+          if (i === idx) {
+            b.classList.add("active");
+            try { if (typeof b.scrollIntoView === "function") b.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (e) {}
+          } else {
+            b.classList.remove("active");
+          }
         });
+        const drawerCards = streamWrap ? streamWrap.querySelectorAll(".srv-drawer-item") : [];
+        drawerCards.forEach((c) => {
+          const cIdx = parseInt(c.dataset.idx, 10);
+          c.classList.toggle("active", cIdx === idx);
+        });
+        const wcxFabBtnEl = document.getElementById("wcxSourceFabBtn");
+        if (wcxFabBtnEl) {
+          wcxFabBtnEl.style.opacity = srv.id === "wcx" ? "1" : "0.78";
+        }
 
         const statusEl = document.getElementById("player-loader-status");
         if (statusEl) {
@@ -2318,7 +2426,7 @@ class MovieshubPlayer {
             curIframe.src = "about:blank";
 
             const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-            const timeoutId = controller ? setTimeout(() => controller.abort(), 7000) : null;
+            const timeoutId = controller ? setTimeout(() => controller.abort(), 2200) : null;
             diagnosticRecord.marks.serverRequestStartedAt = Date.now();
             logPlaybackDiagnostic(diagnosticRecord, "server-request-start", { url: srv.url });
 
@@ -2369,10 +2477,10 @@ class MovieshubPlayer {
               .catch(err => {
                 if (timeoutId) clearTimeout(timeoutId);
                 logPlaybackDiagnostic(diagnosticRecord, "server-loading-error", { error: diagnosticError(err) });
-                console.warn("[Movieshub] Server 1 fetch failed, falling back to clean upstream:", err);
+                console.warn("[Movieshub] Server 1 fetch failed, falling back to clean cloud mirror:", err);
                 const instantStreamUrl = mtype === "tv"
-                  ? `https://vidlink.pro/tv/${resolvedTmdbId}/${season}/${episode}?primaryColor=e50914&autoplay=true`
-                  : `https://vidlink.pro/movie/${resolvedTmdbId}?primaryColor=e50914&autoplay=true`;
+                  ? `https://embed.vidrift.net/embed/tv/${resolvedTmdbId}/${season}/${episode}?brandColor=e50914`
+                  : `https://embed.vidrift.net/embed/movie/${resolvedTmdbId}?brandColor=e50914`;
                 logPlaybackDiagnostic(diagnosticRecord, "server-1-existing-fallback", { fallbackUrl: instantStreamUrl });
                 curIframe.removeAttribute("srcdoc");
                 if (curIframe.removeAttribute) curIframe.removeAttribute("sandbox");
@@ -2384,113 +2492,14 @@ class MovieshubPlayer {
 
           curIframe.removeAttribute("srcdoc");
           if (curIframe.removeAttribute) curIframe.removeAttribute("sandbox");
-          curIframe.src = "about:blank";
 
-          // Direct in-house server routes (e.g. Rivo, DramaHQ, native MP4/HLS) load directly without proxy recursion
-          if (srv.directLocal || String(srv.url || "").startsWith(`${pfx}/stream/`) || String(srv.url || "").startsWith("/stream/") || String(srv.url || "").endsWith(".html") || String(srv.url || "").includes("/moviesda.html")) {
-            logPlaybackDiagnostic(diagnosticRecord, "direct-local-navigation-start", { url: srv.url });
-            curIframe.src = srv.url;
-            hidePreloader(diagnosticRecord);
-            return;
-          }
-
-          const proxyUrl = `${pfx}/stream/embed/proxy?url=${encodeURIComponent(srv.url)}`;
-          diagnosticRecord.generatedProxyUrl = proxyUrl;
-          logPlaybackDiagnostic(diagnosticRecord, "proxy-url-generated", { proxyUrl });
-          const fetchProxyHtml = (isRetry = false) => {
-            const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-            const timeoutId = ctrl ? setTimeout(() => ctrl.abort(), 5500) : null;
-            const attempt = { number: diagnosticRecord.attempts.length + 1, startedAtMs: Date.now(), proxyUrl };
-            diagnosticRecord.attempts.push(attempt);
-            if (!diagnosticRecord.marks.proxyRequestStartedAt) diagnosticRecord.marks.proxyRequestStartedAt = attempt.startedAtMs;
-            logPlaybackDiagnostic(diagnosticRecord, "proxy-request-start", { attempt: attempt.number, proxyUrl });
-            let request;
-
-            try {
-              request = fetch(proxyUrl, ctrl ? { signal: ctrl.signal } : {});
-            } catch (err) {
-              if (timeoutId) clearTimeout(timeoutId);
-              logPlaybackDiagnostic(diagnosticRecord, "proxy-fetch-synchronous-error", { attempt: attempt.number, error: diagnosticError(err) });
-              if (!isRetry) return fetchProxyHtml(true);
-              return Promise.reject(err);
-            }
-
-            return request
-              .then(res => {
-                attempt.responseAtMs = markPlaybackDiagnostic(diagnosticRecord, "proxyResponseAt");
-                attempt.status = res.status;
-                attempt.ok = res.ok;
-                attempt.contentLengthHeader = res.headers?.get("content-length") || null;
-                logPlaybackDiagnostic(diagnosticRecord, "proxy-http-response", {
-                  attempt: attempt.number,
-                  status: res.status,
-                  ok: res.ok,
-                  contentLengthHeader: attempt.contentLengthHeader,
-                  requestToResponseMs: attempt.responseAtMs - attempt.startedAtMs
-                });
-                if (!res.ok) throw new Error("Proxy HTTP " + res.status);
-                return res.text();
-              })
-              .then(cleanHtml => {
-                if (timeoutId) clearTimeout(timeoutId);
-                attempt.bodyAtMs = markPlaybackDiagnostic(diagnosticRecord, "proxyBodyReceivedAt");
-                attempt.bodyLength = cleanHtml?.length || 0;
-                attempt.empty = !cleanHtml;
-                logPlaybackDiagnostic(diagnosticRecord, "proxy-html-received", {
-                  attempt: attempt.number,
-                  contentLengthHeader: attempt.contentLengthHeader,
-                  bodyLength: attempt.bodyLength,
-                  empty: attempt.empty,
-                  requestToBodyMs: attempt.bodyAtMs - attempt.startedAtMs
-                });
-                if (cleanHtml && cleanHtml.includes("<") && !cleanHtml.includes("Server busy") && !cleanHtml.includes("Stream timeout")) {
-                  return cleanHtml;
-                }
-                throw new Error("Empty or busy proxy HTML");
-              })
-              .catch(err => {
-                if (timeoutId) clearTimeout(timeoutId);
-                attempt.error = diagnosticError(err);
-                logPlaybackDiagnostic(diagnosticRecord, "proxy-request-error", { attempt: attempt.number, error: attempt.error });
-                if (!isRetry) return fetchProxyHtml(true);
-                throw err;
-              });
-          };
-
-          fetchProxyHtml()
-            .then(cleanHtml => {
-              curIframe.removeAttribute("srcdoc");
-              try {
-                logPlaybackDiagnostic(diagnosticRecord, "proxy-document-navigation-start", {
-                  proxyUrl,
-                  validatedHtmlLength: cleanHtml.length
-                });
-                curIframe.src = proxyUrl;
-                markPlaybackDiagnostic(diagnosticRecord, "proxyDocumentNavigationStartedAt");
-                logPlaybackDiagnostic(diagnosticRecord, "proxy-document-navigation-assigned", {
-                  proxyUrl,
-                  timings: { ...diagnosticRecord.timings }
-                });
-              } catch (err) {
-                logPlaybackDiagnostic(diagnosticRecord, "proxy-document-navigation-error", { error: diagnosticError(err) });
-                throw err;
-              }
-            })
-            .catch(err => {
-              logPlaybackDiagnostic(diagnosticRecord, "proxy-playback-error", { error: diagnosticError(err) });
-              curIframe.removeAttribute("src");
-              const errorHtml = `<!DOCTYPE html><html><body style="margin:0;background:#000;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;padding:24px;box-sizing:border-box;"><div>Unable to load this stream through the playback proxy. Please try another server.</div></body></html>`;
-              try {
-                curIframe.srcdoc = errorHtml;
-                markPlaybackDiagnostic(diagnosticRecord, "srcdocAssignedAt");
-                logPlaybackDiagnostic(diagnosticRecord, "srcdoc-assigned-error-page", { htmlLength: errorHtml.length });
-                attachIframeRuntimeDiagnostics(curIframe, diagnosticRecord);
-              } catch (assignmentErr) {
-                logPlaybackDiagnostic(diagnosticRecord, "srcdoc-assignment-error", { error: diagnosticError(assignmentErr) });
-                throw assignmentErr;
-              }
-              hidePreloader(diagnosticRecord);
-            });
+          // All direct local embeds (Rivo, DramaHQ, etc.) and modern external SPA providers load natively
+          // into the unsandboxed iframe so relative assets (/assets, /_next/static) & CORS/Turnstile tokens resolve cleanly.
+          logPlaybackDiagnostic(diagnosticRecord, srv.directLocal ? "direct-local-navigation-start" : "direct-embed-navigation-start", { url: srv.url });
+          curIframe.src = srv.url;
+          markPlaybackDiagnostic(diagnosticRecord, "proxyDocumentNavigationStartedAt");
+          setTimeout(() => hidePreloader(diagnosticRecord), 900);
+          return;
         }
 
         if (this.isAutoSwitchingEnabled) {
@@ -2509,25 +2518,28 @@ class MovieshubPlayer {
 
       bindWcxSourceClicks(loadServer);
       const wcxSubSelect = document.getElementById("wcxSubtitleSelect");
-      if (wcxSubSelect) {
-        wcxSubSelect.addEventListener("change", () => {
-          const subUrl = wcxSubSelect.value;
-          const subLabel = wcxSubSelect.options[wcxSubSelect.selectedIndex]?.textContent || "Subtitles";
-          const subStatus = document.getElementById("wcxSourceSubStatus");
-          if (subUrl) {
-            if (subStatus) subStatus.textContent = subLabel;
-            const curIframe = document.getElementById("player-stream-iframe");
-            try {
-              if (curIframe && curIframe.contentWindow) {
-                curIframe.contentWindow.postMessage({ type: "subtitle", url: subUrl, label: subLabel }, "*");
-              }
-            } catch (e) {}
-            if (window.showToast) window.showToast(`Subtitles loaded: ${subLabel}`);
-          } else {
-            if (subStatus) subStatus.textContent = "Embedded CC";
-          }
-        });
-      }
+      const wcxInlineSubSelect = document.getElementById("wcxInlineSubtitleSelect");
+      const applySubtitleSelection = (sourceEl) => {
+        const subUrl = sourceEl.value;
+        const subLabel = sourceEl.options[sourceEl.selectedIndex]?.textContent || "Subtitles";
+        const subStatus = document.getElementById("wcxSourceSubStatus");
+        if (wcxSubSelect && sourceEl !== wcxSubSelect) wcxSubSelect.value = subUrl;
+        if (wcxInlineSubSelect && sourceEl !== wcxInlineSubSelect) wcxInlineSubSelect.value = subUrl;
+        if (subUrl) {
+          if (subStatus) subStatus.textContent = subLabel;
+          const curIframe = document.getElementById("player-stream-iframe");
+          try {
+            if (curIframe && curIframe.contentWindow) {
+              curIframe.contentWindow.postMessage({ type: "subtitle", url: subUrl, label: subLabel }, "*");
+            }
+          } catch (e) {}
+          if (window.showToast) window.showToast(`Subtitles loaded: ${subLabel}`);
+        } else {
+          if (subStatus) subStatus.textContent = "Embedded CC";
+        }
+      };
+      if (wcxSubSelect) wcxSubSelect.addEventListener("change", () => applySubtitleSelection(wcxSubSelect));
+      if (wcxInlineSubSelect) wcxInlineSubSelect.addEventListener("change", () => applySubtitleSelection(wcxInlineSubSelect));
 
       setTimeout(hidePreloader, 600);
 
@@ -2638,13 +2650,57 @@ class MovieshubPlayer {
 
       if (streamWrap) {
         const pills = streamWrap.querySelectorAll(".srv-pill-btn");
+        const drawerEl = document.getElementById("playerServersDrawer");
+        const allSrvBtn = document.getElementById("allServersToggleBtn");
+        const closeDrawerBtn = document.getElementById("closeServersDrawerBtn");
+        const pillsBar = document.getElementById("playerModalServerPills");
+        const scrollLeftBtn = document.getElementById("srvScrollLeftBtn");
+        const scrollRightBtn = document.getElementById("srvScrollRightBtn");
+
         pills.forEach(btn => {
           btn.addEventListener("click", () => {
             const idx = parseInt(btn.dataset.idx, 10);
+            if (drawerEl) drawerEl.classList.add("hidden");
+            if (allSrvBtn) allSrvBtn.classList.remove("active");
             loadServer(idx, false);
             if (window.showToast) window.showToast(`Switched to ${servers[idx].name}`);
           });
         });
+
+        const drawerItems = streamWrap.querySelectorAll(".srv-drawer-item");
+        drawerItems.forEach(item => {
+          item.addEventListener("click", () => {
+            const idx = parseInt(item.dataset.idx, 10);
+            if (drawerEl) drawerEl.classList.add("hidden");
+            if (allSrvBtn) allSrvBtn.classList.remove("active");
+            loadServer(idx, false);
+            if (window.showToast) window.showToast(`Switched to ${servers[idx].name}`);
+          });
+        });
+
+        if (allSrvBtn && drawerEl) {
+          allSrvBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const isHidden = drawerEl.classList.toggle("hidden");
+            allSrvBtn.classList.toggle("active", !isHidden);
+          });
+        }
+        if (closeDrawerBtn && drawerEl) {
+          closeDrawerBtn.addEventListener("click", () => {
+            drawerEl.classList.add("hidden");
+            if (allSrvBtn) allSrvBtn.classList.remove("active");
+          });
+        }
+        if (scrollLeftBtn && pillsBar) {
+          scrollLeftBtn.addEventListener("click", () => {
+            try { pillsBar.scrollBy({ left: -260, behavior: "smooth" }); } catch (e) { pillsBar.scrollLeft -= 260; }
+          });
+        }
+        if (scrollRightBtn && pillsBar) {
+          scrollRightBtn.addEventListener("click", () => {
+            try { pillsBar.scrollBy({ left: 260, behavior: "smooth" }); } catch (e) { pillsBar.scrollLeft += 260; }
+          });
+        }
       }
 
       loadServer(this.currentServerIdx, false);

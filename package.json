@@ -4,6 +4,6 @@
   "description": "Movieshub - Premium Streaming & Live TV Platform",
   "main": "api/index.js",
   "scripts": {
-    "start": "node functions/movieshub_api/index.js"
+    "start": "node local-server.js"
   }
 }
