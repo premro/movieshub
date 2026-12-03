@@ -802,9 +802,17 @@ img {
 
 .hero-cast-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+  padding: 2px 0;
+}
+
+.hero-cast-row::-webkit-scrollbar {
+  display: none;
 }
 
 .hero-cast-label {
@@ -814,17 +822,48 @@ img {
   letter-spacing: 0.08em;
   color: var(--gold);
   margin-right: 2px;
+  flex-shrink: 0;
 }
 
 .hero-cast-chip {
-  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  font-size: 12px;
   font-weight: 600;
-  padding: 3px 10px;
+  padding: 4px 12px 4px 4px;
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #f6f3ff;
   backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+
+.hero-cast-chip img,
+.hero-cast-chip .cast-avatar-fallback {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px;
+  min-height: 24px;
+  max-width: 24px;
+  max-height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 15%;
+  flex-shrink: 0;
+  display: block;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.hero-cast-chip .cast-avatar-fallback {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1;
+  border-radius: 50% !important;
+  font-size: 9.5px;
+  font-weight: 800;
 }
 
 .hero-buttons,
@@ -1731,66 +1770,167 @@ img {
   line-height: 1.65;
 }
 
-/* Cast & Crew Section inside Detail Modal */
+/* Cinelite-Style Detail Tabs & Horizontal Cast Carousel */
+.modal-nav-tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 clamp(18px, 2.8vw, 30px);
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(12, 10, 20, 0.35);
+}
+
+.modal-nav-tab {
+  position: relative;
+  padding: 13px 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.modal-nav-tab:hover {
+  color: var(--text-primary);
+}
+
+.modal-nav-tab.active {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.modal-nav-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2.5px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--gold), var(--gold-2));
+}
+
 .modal-cast-section {
-  margin-top: 20px;
-  padding-top: 16px;
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  padding-top: 18px;
   border-top: 1px solid var(--border-subtle);
 }
 
 .modal-cast-heading {
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.modal-cast-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.modal-cast-heading h4 {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.2;
 }
 
 .modal-cast-sub {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text-muted);
 }
 
-.cast-grid {
+.cast-scroll-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.cast-scroll-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-bright);
+  color: var(--text-primary);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
+  place-items: center;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-cinema);
+}
+
+.cast-scroll-btn:hover {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--accent-ink);
+}
+
+.cast-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  padding: 2px 2px 8px;
+}
+
+.cast-grid::-webkit-scrollbar {
+  display: none;
 }
 
 .cast-card {
+  flex: 0 0 clamp(110px, 14vw, 134px);
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  transition: border-color 0.2s;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  transition: transform 0.25s var(--ease-cinema);
 }
 
 .cast-card:hover {
-  border-color: rgba(255, 181, 71, 0.45);
+  transform: translateY(-4px);
 }
 
 .cast-avatar,
 .cast-avatar-fallback {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 12px;
   flex-shrink: 0;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  object-position: center 18%;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.25s;
+}
+
+.cast-card:hover .cast-avatar,
+.cast-card:hover .cast-avatar-fallback {
+  border-color: rgba(255, 181, 71, 0.65);
 }
 
 .cast-avatar-fallback {
-  background: linear-gradient(135deg, var(--violet), var(--teal));
-  color: #fff;
+  background: linear-gradient(155deg, rgba(139, 108, 255, 0.38), rgba(45, 212, 191, 0.26)), var(--bg-elevated);
+  color: #f6f3ff;
+  font-family: var(--font-display);
   font-weight: 800;
-  font-size: 13px;
+  font-size: 24px;
   display: grid;
   place-items: center;
 }
@@ -1799,10 +1939,12 @@ img {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 2px;
+  padding: 0 2px;
 }
 
 .cast-name {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-primary);
   white-space: nowrap;
@@ -1811,11 +1953,58 @@ img {
 }
 
 .cast-role {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.modal-similar-section {
+  grid-column: 1 / -1;
+  padding-top: 8px;
+}
+
+.modal-similar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.modal-similar-card {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.modal-similar-card img {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  transition: transform 0.25s var(--ease-cinema), border-color 0.25s;
+}
+
+.modal-similar-card:hover img {
+  transform: translateY(-4px);
+  border-color: var(--gold);
+}
+
+.modal-similar-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.modal-similar-sub {
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 .modal-body-right {
@@ -3337,13 +3526,36 @@ img {
 }
 
 .livetv-channel-logo {
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   object-fit: contain;
-  background: #fff;
-  padding: 3px;
+  background: rgba(255, 255, 255, 0.96);
+  padding: 4px;
   flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.livetv-channel-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 5px;
+  display: block;
+}
+
+.livetv-channel-logo.livetv-channel-logo--badge {
+  background: linear-gradient(145deg, rgba(139, 108, 255, 0.34), rgba(255, 181, 71, 0.22)), var(--bg-elevated);
+  color: #f6f3ff;
+  font-family: 'Sora', 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0;
 }
 
 .livetv-channel-details { flex: 1; min-width: 0; }

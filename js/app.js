@@ -2423,8 +2423,14 @@ class MovieshubApp {
           </div>
         </div>
 
+        <div class="modal-nav-tabs" id="modal-nav-tabs" role="tablist">
+          <button type="button" class="modal-nav-tab active" data-tab="about" role="tab" aria-selected="true">About</button>
+          <button type="button" class="modal-nav-tab" data-tab="cast" role="tab" aria-selected="false">Cast</button>
+          <button type="button" class="modal-nav-tab" data-tab="similar" role="tab" aria-selected="false">More like this</button>
+        </div>
+
         <div class="modal-body">
-          <div class="modal-body-left">
+          <div class="modal-body-left" id="modal-about-left">
             <div class="modal-tags">
               <span class="tag-match">${movie.match || "98% Match"}</span>
               <span class="tag-year">${movie.year || 2026}</span>
@@ -2442,19 +2448,9 @@ class MovieshubApp {
             </div>
 
             <p class="modal-desc" id="modal-overview-text">${movie.overview}</p>
-
-            <div class="modal-cast-section" id="modal-cast-section">
-              <div class="modal-cast-head">
-                <h4>Top Cast &amp; Crew</h4>
-                <span class="modal-cast-sub" id="modal-cast-sub">${hasInitialCast ? `${movie.cast.length} Featured Artists` : "Live TMDB Cast"}</span>
-              </div>
-              <div class="cast-grid" id="modal-cast-grid">
-                ${this.renderModalCastGridHtml(movie, !hasInitialCast)}
-              </div>
-            </div>
           </div>
 
-          <div class="modal-body-right">
+          <div class="modal-body-right" id="modal-about-right">
             <div class="meta-row">
               <span class="meta-label">Language:</span>
               <span class="meta-value">${movie.language} ${movie.nativeTitle ? `(${movie.nativeTitle})` : ""}</span>
@@ -2476,12 +2472,105 @@ class MovieshubApp {
               <span class="meta-value" style="color:#ffb547;font-weight:700;">Created by Prem</span>
             </div>
           </div>
+
+          <div class="modal-cast-section" id="modal-cast-section">
+            <div class="modal-cast-heading">
+              <div class="modal-cast-title-wrap">
+                <h4>Cast</h4>
+                <span class="modal-cast-sub" id="modal-cast-sub">${hasInitialCast ? `${movie.cast.length} people` : "Loading cast..."}</span>
+              </div>
+              <div class="cast-scroll-controls">
+                <button type="button" class="cast-scroll-btn" id="modal-cast-prev" aria-label="Scroll cast left">&#8592;</button>
+                <button type="button" class="cast-scroll-btn" id="modal-cast-next" aria-label="Scroll cast right">&#8594;</button>
+              </div>
+            </div>
+            <div class="cast-grid" id="modal-cast-grid">
+              ${this.renderModalCastGridHtml(movie, !hasInitialCast)}
+            </div>
+          </div>
+
+          <div class="modal-similar-section" id="modal-similar-section" style="display:none;">
+            <div class="modal-cast-heading">
+              <div class="modal-cast-title-wrap">
+                <h4>More Like This</h4>
+                <span class="modal-cast-sub">Similar ${movie.language || ""} &amp; genre picks</span>
+              </div>
+            </div>
+            <div class="modal-similar-grid" id="modal-similar-grid"></div>
+          </div>
         </div>
       </div>
     `;
 
     modal.classList.remove("hidden");
     document.body.style.overflow = "hidden";
+
+    const similarPool = this.catalog
+      .filter(m => m && m.id !== movie.id && m.title !== movie.title && (m.language === movie.language || (m.genres || []).some(g => (movie.genres || []).includes(g))))
+      .slice(0, 8);
+    const similarGrid = document.getElementById("modal-similar-grid");
+    if (similarGrid) {
+      similarGrid.innerHTML = similarPool.length > 0
+        ? similarPool.map(sim => `
+          <div class="modal-similar-card" data-sim-id="${sim.id}">
+            <img src="${sim.poster || sim.backdrop || ""}" alt="${String(sim.title || "").replace(/["<>]/g, "")}" loading="lazy" />
+            <div class="modal-similar-title">${sim.title}</div>
+            <div class="modal-similar-sub">${sim.year || 2026} &bull; ${sim.language || "Cinema"}</div>
+          </div>
+        `).join("")
+        : `<div class="cast-empty-note">More titles coming soon.</div>`;
+      similarGrid.querySelectorAll(".modal-similar-card").forEach(cardEl => {
+        cardEl.addEventListener("click", () => {
+          const target = this.getMovieById(cardEl.dataset.simId);
+          if (target) this.openDetailModal(target);
+        });
+      });
+    }
+
+    const castPrevBtn = document.getElementById("modal-cast-prev");
+    const castNextBtn = document.getElementById("modal-cast-next");
+    const castGridEl = document.getElementById("modal-cast-grid");
+    if (castPrevBtn && castGridEl) {
+      castPrevBtn.addEventListener("click", () => castGridEl.scrollBy({ left: -340, behavior: "smooth" }));
+    }
+    if (castNextBtn && castGridEl) {
+      castNextBtn.addEventListener("click", () => castGridEl.scrollBy({ left: 340, behavior: "smooth" }));
+    }
+
+    const navTabs = document.getElementById("modal-nav-tabs");
+    const aboutLeftEl = document.getElementById("modal-about-left");
+    const aboutRightEl = document.getElementById("modal-about-right");
+    const castSecEl = document.getElementById("modal-cast-section");
+    const similarSecEl = document.getElementById("modal-similar-section");
+    if (navTabs) {
+      navTabs.querySelectorAll(".modal-nav-tab").forEach(tabBtn => {
+        tabBtn.addEventListener("click", () => {
+          navTabs.querySelectorAll(".modal-nav-tab").forEach(b => {
+            b.classList.remove("active");
+            b.setAttribute("aria-selected", "false");
+          });
+          tabBtn.classList.add("active");
+          tabBtn.setAttribute("aria-selected", "true");
+          const tab = tabBtn.dataset.tab;
+          if (tab === "about") {
+            if (aboutLeftEl) aboutLeftEl.style.display = "";
+            if (aboutRightEl) aboutRightEl.style.display = "";
+            if (castSecEl) castSecEl.style.display = "";
+            if (similarSecEl) similarSecEl.style.display = "none";
+          } else if (tab === "cast") {
+            if (aboutLeftEl) aboutLeftEl.style.display = "none";
+            if (aboutRightEl) aboutRightEl.style.display = "none";
+            if (castSecEl) castSecEl.style.display = "";
+            if (similarSecEl) similarSecEl.style.display = "none";
+          } else if (tab === "similar") {
+            if (aboutLeftEl) aboutLeftEl.style.display = "none";
+            if (aboutRightEl) aboutRightEl.style.display = "none";
+            if (castSecEl) castSecEl.style.display = "none";
+            if (similarSecEl) similarSecEl.style.display = "";
+          }
+        });
+      });
+    }
 
     this.fetchMovieCredits(movie).then(credits => {
       if (modal.classList.contains("hidden")) return;
@@ -2492,7 +2581,8 @@ class MovieshubApp {
       const overviewEl = document.getElementById("modal-overview-text");
       const genresEl = document.getElementById("modal-genres-value");
       if (grid) grid.innerHTML = this.renderModalCastGridHtml(movie, false);
-      if (sub && Array.isArray(movie.cast) && movie.cast.length > 0) sub.textContent = `${movie.cast.length} Cast Members`;
+      if (sub && Array.isArray(movie.cast) && movie.cast.length > 0) sub.textContent = `${movie.cast.length} people`;
+      else if (sub) sub.textContent = "Cast details";
       if (credits?.director && dirRow && dirVal) {
         dirVal.textContent = credits.director;
         dirRow.style.display = "flex";

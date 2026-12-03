@@ -1,8 +1,7 @@
 // ==========================================
-// MOVIESHUB LIVE TV & TATA PLAY NETWORK
-// Features Tata Play Channels categorized
-// by Tamil, Telugu, Sports, Hindi, Movies, News, Kids, Music
-// + Seamless HLS.js & MPEG-DASH streaming
+// MOVIESHUB LIVE TV & IPTV NETWORK
+// Categorized by Tamil, Telugu, Sports, Hindi, Movies, News, Kids, Music, Malayalam
+// + Verified HLS.js & /api/hls CORS Proxy Streaming
 // ==========================================
 
 // ==========================================
@@ -10,158 +9,26 @@
 // ==========================================
 const LEGACY_CHANNELS_BACKUP = [
   {
-    "id": "ftv-paris-hd",
-    "name": "Fashion TV Paris HD (FTV)",
-    "category": "Fashion",
-    "country": "FR",
-    "resolution": "1080p",
-    "badge": "FTV Official",
-    "logo": "\ud83d\udc57",
-    "streamUrl": "https://edge-fast3.evrideo.tv/bfdbb576-83f7-11f0-9f89-0200170e3e04_1000028043_HLS/manifest.m3u8",
-    "backupUrl": "https://pubgfc.teleosmedia.com/linear/globalfashionchannel/globalfashionchannel/playlist.m3u8"
-  },
-  {
-    "id": "ftv-global-runway",
-    "name": "FTV Global Fashion Channel",
-    "category": "Fashion",
-    "country": "US",
-    "resolution": "1080p",
-    "badge": "Runway 24/7",
-    "logo": "\u2728",
-    "streamUrl": "https://pubgfc.teleosmedia.com/linear/globalfashionchannel/globalfashionchannel/playlist.m3u8",
-    "backupUrl": "https://edge-fast3.evrideo.tv/bfdbb576-83f7-11f0-9f89-0200170e3e04_1000028043_HLS/manifest.m3u8"
-  },
-  {
-    "id": "ktv-tamil-movies",
-    "name": "KTV HD - Tamil Movies 24/7",
-    "category": "Movies",
-    "country": "TN",
-    "resolution": "1080p",
-    "badge": "KTV Movies",
-    "logo": "\ud83c\udf7f",
-    "streamUrl": "https://fta.ektv.in/live/697/master.m3u8",
-    "backupUrl": "https://d2px1d6ssc60fw.cloudfront.net/SunTV/SunTV-HDR10-IN-index.m3u8"
-  },
-  {
-    "id": "star-sports-1-hd",
-    "name": "Star Sports 1 HD",
-    "category": "Sports",
+    "id": "sun-neo-hd",
+    "name": "Sun Neo HD",
+    "category": "Tamil",
     "country": "IN",
     "resolution": "1080p",
-    "badge": "Cricket Live",
-    "logo": "\ud83c\udfcf",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1161/master.m3u8",
-    "backupUrl": "https://fta.ektv.in/live/697/master.m3u8"
+    "badge": "Sun Network",
+    "logo": "https://sund-images.sunnxt.com/194389/300x300_SunNeoHD_194389_6a797730-94d9-4f0e-96bb-10013d126b95.png",
+    "streamUrl": "https://d1iwj24qiokrul.cloudfront.net/live/media/Sun_Neo_HD/hls_fta/Sun_Neo_HD.m3u8",
+    "backupUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8"
   },
   {
-    "id": "star-sports-tamil",
-    "name": "Star Sports 1 Tamil",
-    "category": "Sports",
-    "country": "TN",
-    "resolution": "1080p",
-    "badge": "Tamil Sports",
-    "logo": "\ud83c\udfc6",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1161/master.m3u8",
-    "backupUrl": "https://fta.ektv.in/live/697/master.m3u8"
-  },
-  {
-    "id": "sony-sports-ten-1-hd",
-    "name": "Sony Sports Ten 1 HD",
-    "category": "Sports",
+    "id": "star-vijay-hd",
+    "name": "Star Vijay HD",
+    "category": "Tamil",
     "country": "IN",
     "resolution": "1080p",
-    "badge": "Sony LIV / Ten 1",
-    "logo": "\u26bd",
-    "streamUrl": "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8",
-    "backupUrl": "https://dai.google.com/linear/hls/event/7f3Wv6f7QEKfQna22jHqLQ/master.m3u8"
-  },
-  {
-    "id": "sony-liv-sports-live",
-    "name": "Sony LIV Sports Live",
-    "category": "Sports",
-    "country": "IN",
-    "resolution": "1080p",
-    "badge": "Sony LIV HD",
-    "logo": "\ud83e\udd4a",
-    "streamUrl": "https://dai.google.com/linear/hls/event/7f3Wv6f7QEKfQna22jHqLQ/master.m3u8",
-    "backupUrl": "https://cdn.pishow.tv/ott/live/1161/master.m3u8"
-  },
-  {
-    "id": "sky-sports-news-hd",
-    "name": "Sky Sports News HD",
-    "category": "Sports",
-    "country": "UK",
-    "resolution": "1080p",
-    "badge": "Sky World Sports",
-    "logo": "\ud83c\udf10",
-    "streamUrl": "https://skynewsau-live-premium.akamaized.net/hls/live/2105307/foxsportsnews/live_1080p.m3u8",
-    "backupUrl": "https://dai.google.com/linear/hls/event/7f3Wv6f7QEKfQna22jHqLQ/master.m3u8"
-  },
-  {
-    "id": "bloomberg-originals-hd",
-    "name": "Bloomberg Originals HD",
-    "category": "News",
-    "country": "US",
-    "resolution": "1080p",
-    "badge": "Global Markets",
-    "logo": "\ud83d\udcc8",
-    "streamUrl": "https://86fdc85a.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/TEctZ2JfQmxvb21iZXJnT3JpZ2luYWxzX0hMUw/playlist.m3u8",
-    "backupUrl": "https://cdn-euronews.akamaized.net/live/eds/euronews-en/25002/index.m3u8"
-  },
-  {
-    "id": "cnn-originals-hd",
-    "name": "CNN Originals HD",
-    "category": "News",
-    "country": "US",
-    "resolution": "1080p",
-    "badge": "CNN World",
-    "logo": "\ud83c\udf0d",
-    "streamUrl": "https://amg01918-cnnus-amg01918c2-vizio-us-9192.playouts.now.amagi.tv/playlist/amg01918-cnnus-cnnoriginals-vizious/playlist.m3u8",
-    "backupUrl": "https://86fdc85a.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/TEctZ2JfQmxvb21iZXJnT3JpZ2luYWxzX0hMUw/playlist.m3u8"
-  },
-  {
-    "id": "euronews-english-hd",
-    "name": "Euronews English HD",
-    "category": "News",
-    "country": "FR",
-    "resolution": "1080p",
-    "badge": "Europe 24/7",
-    "logo": "\ud83c\uddea\ud83c\uddfa",
-    "streamUrl": "https://cdn-euronews.akamaized.net/live/eds/euronews-en/25002/index.m3u8",
-    "backupUrl": "https://488f4ce4.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/TEctZ2JfVGFsa19ITFM/playlist.m3u8"
-  },
-  {
-    "id": "nasa-tv-ultra",
-    "name": "NASA TV HD - Live Space",
-    "category": "Entertainment",
-    "country": "US",
-    "resolution": "1080p",
-    "badge": "NASA Space HD",
-    "logo": "\ud83d\ude80",
-    "streamUrl": "https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8",
-    "backupUrl": "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8"
-  },
-  {
-    "id": "talk-tv-uk-hd",
-    "name": "TalkTV Live HD",
-    "category": "News",
-    "country": "UK",
-    "resolution": "1080p",
-    "badge": "UK Debate & News",
-    "logo": "\ud83c\uddec\ud83c\udde7",
-    "streamUrl": "https://488f4ce4.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/TEctZ2JfVGFsa19ITFM/playlist.m3u8",
-    "backupUrl": "https://skynewsau-live-premium.akamaized.net/hls/live/2105307/foxsportsnews/live_1080p.m3u8"
-  },
-  {
-    "id": "sports-18-1-hd",
-    "name": "Sports 18 1 HD",
-    "category": "Sports",
-    "country": "IN",
-    "resolution": "1080p",
-    "badge": "JioCinema Sports",
-    "logo": "\ud83c\udfaf",
-    "streamUrl": "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8",
-    "backupUrl": "https://raycom-accdn-firetv.amagi.tv/playlist.m3u8"
+    "badge": "Tamil Live HD",
+    "logo": "https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/698/1782289770698-h.jpg",
+    "streamUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8",
+    "backupUrl": "https://mumt07.tangotv.in/zHjX9OFlTHANTHIONE/index.m3u8"
   },
   {
     "id": "dd-sports-hd",
@@ -169,371 +36,32 @@ const LEGACY_CHANNELS_BACKUP = [
     "category": "Sports",
     "country": "IN",
     "resolution": "1080p",
-    "badge": "India Sports",
-    "logo": "\ud83c\uddee\ud83c\uddf3",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1161/master.m3u8",
-    "backupUrl": "https://fta.ektv.in/live/697/master.m3u8"
+    "badge": "India Sports HD",
+    "logo": "https://xstreamcp-assets-msp.streamready.in/assets/LIVETV/LIVECHANNEL/LIVETV_LIVETVCHANNEL_DD_SPORTS_HD/images/LOGO_HD/LOGO_HD_image.png",
+    "streamUrl": "https://mumbai-edge.smartplaytv.in/DDSportsHD/index.m3u8",
+    "backupUrl": "https://fta.ektv.in/live/280/master.m3u8"
   },
   {
-    "id": "sun-tv-hd",
-    "name": "Sun TV HD",
-    "category": "Entertainment",
-    "country": "TN",
-    "resolution": "1080p",
-    "badge": "Tamil HD",
-    "logo": "\u2600\ufe0f",
-    "streamUrl": "https://d2px1d6ssc60fw.cloudfront.net/SunTV/SunTV-HDR10-IN-index.m3u8"
-  },
-  {
-    "id": "zee-tamil-hd",
-    "name": "Zee Tamil HD",
-    "category": "Entertainment",
-    "country": "TN",
-    "resolution": "1080p",
-    "badge": "Tamil HD",
-    "logo": "\ud83d\udcfa",
-    "streamUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:zeetamil1.smil/playlist.m3u8",
-    "backupUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8"
-  },
-  {
-    "id": "star-vijay",
-    "name": "Star Vijay",
-    "category": "Entertainment",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil",
-    "logo": "\u2b50",
-    "streamUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8"
-  },
-  {
-    "id": "kalaignar-tv",
-    "name": "Kalaignar TV",
-    "category": "Entertainment",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil",
-    "logo": "\ud83c\udfad",
-    "streamUrl": "https://segment.yuppcdn.net/240122/kalaignartv/playlist.m3u8"
-  },
-  {
-    "id": "sirippoli-tv",
-    "name": "Sirippoli TV",
-    "category": "Entertainment",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil Comedy",
-    "logo": "\ud83d\ude02",
-    "streamUrl": "https://segment.yuppcdn.net/240122/siripoli/playlist.m3u8"
-  },
-  {
-    "id": "polimer-tv",
-    "name": "Polimer TV",
-    "category": "Entertainment",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil",
-    "logo": "\ud83d\udcfa",
-    "streamUrl": "https://mumt04.tangotv.in/m18aqlK4POLIMERTV/index.m3u8"
-  },
-  {
-    "id": "polimer-news",
-    "name": "Polimer News",
-    "category": "News",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil 24x7",
-    "logo": "\ud83d\udcf0",
-    "streamUrl": "https://segment.yuppcdn.net/110322/polimernews/playlist.m3u8"
-  },
-  {
-    "id": "puthiya-thalaimurai",
-    "name": "Puthiya Thalaimurai",
-    "category": "News",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil 24x7",
-    "logo": "\ud83d\uddde\ufe0f",
-    "streamUrl": "https://mumt07.tangotv.in/zHjX9OFlPUTHIYAEXPRESS/index.m3u8"
-  },
-  {
-    "id": "puthiya-thalaimurai-exp",
-    "name": "Puthiya Thalaimurai Express",
-    "category": "News",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil Express",
-    "logo": "\u26a1",
-    "streamUrl": "https://samitaorigin.tangotv.in/PUTHIYAEXPRESS/SAMITAORIGIN/index.m3u8"
-  },
-  {
-    "id": "thanthi-tv",
-    "name": "Thanthi TV",
-    "category": "News",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil 24x7",
-    "logo": "\ud83d\udce2",
-    "streamUrl": "https://streams.tangotv.in/THANTHITV/ORIGIN/index.m3u8"
-  },
-  {
-    "id": "thanthi-one",
-    "name": "Thanthi One",
-    "category": "Entertainment",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil",
-    "logo": "\ud83c\udfac",
-    "streamUrl": "https://mumt07.tangotv.in/zHjX9OFlTHANTHIONE/index.m3u8"
-  },
-  {
-    "id": "news7-tamil",
-    "name": "News 7 Tamil",
-    "category": "News",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil News",
-    "logo": "\ud83d\udce1",
-    "streamUrl": "https://segment.yuppcdn.net/240122/news7/playlist.m3u8"
-  },
-  {
-    "id": "news-tamil-24x7",
-    "name": "News Tamil 24x7",
-    "category": "News",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil 24x7",
-    "logo": "\ud83d\udcfa",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1433/master.m3u8"
-  },
-  {
-    "id": "sathiyam-tv",
-    "name": "Sathiyam TV",
-    "category": "News",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil",
-    "logo": "\u2696\ufe0f",
-    "streamUrl": "https://mumt07.tangotv.in/zHjX9OFlSATHIYAMTV/index.m3u8"
-  },
-  {
-    "id": "malai-murasu",
-    "name": "Malai Murasu Seithigal",
-    "category": "News",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil News",
-    "logo": "\ud83d\udcf0",
-    "streamUrl": "https://streams.tangotv.in/MALAIMURASUSEITHIGAL/ORIGIN/index.m3u8"
-  },
-  {
-    "id": "vendhar-tv",
-    "name": "Vendhar TV",
-    "category": "Entertainment",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil",
-    "logo": "\ud83d\udc51",
-    "streamUrl": "https://mumt04.tangotv.in/m18aqlK4VENDHARTV/index.m3u8"
-  },
-  {
-    "id": "vasanth-tv",
-    "name": "Vasanth TV",
-    "category": "Entertainment",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil",
-    "logo": "\ud83c\udf38",
-    "streamUrl": "https://mumt04.tangotv.in/m18aqlK4VASANTHTV/index.m3u8"
-  },
-  {
-    "id": "dd-tamil-hd",
-    "name": "DD Tamil HD (Podhigai)",
-    "category": "General",
-    "country": "TN",
-    "resolution": "1080p",
-    "badge": "National Tamil",
-    "logo": "\ud83c\udfdb\ufe0f",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1737/master.m3u8"
-  },
-  {
-    "id": "dd-sports-tamil",
-    "name": "DD Sports Live",
-    "category": "Sports",
-    "country": "TN",
-    "resolution": "1080p",
-    "badge": "Live Sports",
-    "logo": "\ud83c\udfc6",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1161/master.m3u8"
-  },
-  {
-    "id": "chithiram-tv",
-    "name": "Chithiram TV",
-    "category": "Kids",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil Kids",
-    "logo": "\ud83c\udfa8",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1243/master.m3u8"
-  },
-  {
-    "id": "bhagyam-tamil",
-    "name": "Bhagyam TV Tamil",
+    "id": "goldmines-movies",
+    "name": "Goldmines Blockbusters HD",
     "category": "Movies",
-    "country": "TN",
+    "country": "IN",
     "resolution": "1080p",
-    "badge": "Tamil Cinema",
-    "logo": "\ud83c\udfac",
-    "streamUrl": "https://ott.bhagyam.net/hls/bhagyamweb/index-1409148900-now.m3u8"
+    "badge": "Hindi Movies 24/7",
+    "logo": "https://dtil.tmsimg.com/assets/s143087_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://mumt04.tangotv.in/m18aqlK4GOLDMINES/index.m3u8",
+    "backupUrl": "https://mumt04.tangotv.in/m18aqlK4GOLDMINEMOVIES/index.m3u8"
   },
   {
-    "id": "tunes6-music",
-    "name": "Tunes 6 Music",
-    "category": "Music",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil Hits",
-    "logo": "\ud83c\udfb5",
-    "streamUrl": "https://stream.d6-pro.com/Tunes6music/live/video.m3u8"
-  },
-  {
-    "id": "7s-music",
-    "name": "7S Music Tamil",
-    "category": "Music",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil Songs",
-    "logo": "\ud83c\udfb6",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1257/master.m3u8"
-  },
-  {
-    "id": "peppers-tv",
-    "name": "Peppers TV",
-    "category": "Music",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil Music",
-    "logo": "\ud83c\udf36\ufe0f",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1383/master.m3u8"
-  },
-  {
-    "id": "aaryaa-tamil",
-    "name": "Aaryaa TV Tamil",
+    "id": "ftv-paris-hd",
+    "name": "Fashion TV Paris HD",
     "category": "Entertainment",
-    "country": "TN",
+    "country": "FR",
     "resolution": "1080p",
-    "badge": "Tamil",
-    "logo": "\ud83d\udcfa",
-    "streamUrl": "https://stream.ottlive.co.in/aryatvtamil/index.m3u8"
-  },
-  {
-    "id": "mk-six",
-    "name": "MK Six Tamil",
-    "category": "Entertainment",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil",
-    "logo": "\u26a1",
-    "streamUrl": "https://mumt06.tangotv.in/qYyB8fXVMKSIX/index.m3u8"
-  },
-  {
-    "id": "madhimugam-tv",
-    "name": "Madhimugam TV",
-    "category": "News",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil News",
-    "logo": "\ud83d\uddde\ufe0f",
-    "streamUrl": "https://mumt01.tangotv.in/O5aw8Zn3MATHIMUGAMTV/index.m3u8"
-  },
-  {
-    "id": "aastha-tamil",
-    "name": "Aastha Tamil",
-    "category": "General",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil Devotional",
-    "logo": "\ud83e\ude94",
-    "streamUrl": "https://aasthaott.akamaized.net/110923/smil:aasthatamil.smil/playlist.m3u8"
-  },
-  {
-    "id": "vaanavil-tv",
-    "name": "Vaanavil TV",
-    "category": "Music",
-    "country": "TN",
-    "resolution": "720p",
-    "badge": "Tamil Classic",
-    "logo": "\ud83c\udf08",
-    "streamUrl": "https://6n3yope4d9ok-hls-live.5centscdn.com/vaanavil/TV.stream/playlist.m3u8"
-  },
-  {
-    "id": "cbs-sports-golazo",
-    "name": "CBS Sports Golazo HD",
-    "category": "Sports",
-    "country": "US",
-    "resolution": "1080p",
-    "badge": "UEFA & Soccer",
-    "logo": "\u26bd",
-    "streamUrl": "https://dai.google.com/linear/hls/event/7f3Wv6f7QEKfQna22jHqLQ/master.m3u8"
-  },
-  {
-    "id": "ndtv-24x7",
-    "name": "NDTV 24x7 HD",
-    "category": "News",
-    "country": "IN",
-    "resolution": "1080p",
-    "badge": "National News",
-    "logo": "\ud83c\uddee\ud83c\uddf3",
-    "streamUrl": "https://ndtv24x7elemarchana.akamaized.net/hls/live/2003678/ndtv24x7/master.m3u8"
-  },
-  {
-    "id": "9x-jalwa",
-    "name": "9X Jalwa Bollywood",
-    "category": "Music",
-    "country": "IN",
-    "resolution": "1080p",
-    "badge": "Bollywood Hits",
-    "logo": "\ud83c\udfb5",
-    "streamUrl": "https://wiselp.wiseplayout.com/9X_Jalwa/master.m3u8"
-  },
-  {
-    "id": "24-news-malayalam",
-    "name": "24 News Malayalam",
-    "category": "News",
-    "country": "IN",
-    "resolution": "576p",
-    "badge": "Malayalam",
-    "logo": "\ud83c\udf34",
-    "streamUrl": "https://mumt07.tangotv.in/zHjX9OFlTWENTYFOURNEWS/index.m3u8"
-  },
-  {
-    "id": "redbull-tv",
-    "name": "Red Bull TV Live",
-    "category": "Sports",
-    "country": "US",
-    "resolution": "1080p",
-    "badge": "Sports Live",
-    "logo": "\u26a1",
-    "streamUrl": "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8"
-  },
-  {
-    "id": "fox-sports-news",
-    "name": "Fox Sports News HD",
-    "category": "Sports",
-    "country": "US",
-    "resolution": "1080p",
-    "badge": "Fox Sports",
-    "logo": "\ud83e\udd4a",
-    "streamUrl": "https://skynewsau-live-premium.akamaized.net/hls/live/2105307/foxsportsnews/live_1080p.m3u8"
-  },
-  {
-    "id": "nasa-tv",
-    "name": "NASA TV HD",
-    "category": "Documentary",
-    "country": "US",
-    "resolution": "1080p",
-    "badge": "Space HD",
-    "logo": "\ud83d\ude80",
-    "streamUrl": "https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8"
+    "badge": "FTV Official",
+    "logo": "https://jiotvimages.cdn.jio.com/dare_images/images/FTV_HD.png",
+    "streamUrl": "https://edge-fast3.evrideo.tv/bfdbb576-83f7-11f0-9f89-0200170e3e04_1000028043_HLS/manifest.m3u8",
+    "backupUrl": "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8"
   },
   {
     "id": "dw-english",
@@ -542,37 +70,25 @@ const LEGACY_CHANNELS_BACKUP = [
     "country": "DE",
     "resolution": "1080p",
     "badge": "Global News",
-    "logo": "\ud83c\udf10",
+    "logo": "https://i.imgur.com/MNKkgfa.png",
     "streamUrl": "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8"
-  },
-  {
-    "id": "bloomberg-quicktake",
-    "name": "Bloomberg Quicktake",
-    "category": "News",
-    "country": "US",
-    "resolution": "1080p",
-    "badge": "Business",
-    "logo": "\ud83d\udcc8",
-    "streamUrl": "https://bloomberg.com/media-manifest/streams/us.m3u8"
   }
 ];
 
-// Verified Working Live Channels across Tamil, Telugu, Sports, News, Movies
+// Verified Working Live Channels across Tamil, Telugu, Sports, Hindi, Movies, Malayalam, News, Music, Kids
 const INITIAL_TATAPLAY_CHANNELS = [
   {
-    "id": "sun-tv-hd",
-    "name": "Sun TV HD",
+    "id": "sun-neo-hd",
+    "name": "Sun Neo HD",
     "category": "Tamil",
     "genre": "Entertainment",
     "language": "Tamil",
     "resolution": "1080p",
-    "badge": "Tata Play • 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11960-j9lu9vow-v1/imageContent-11960-j9lu9vow-m1.png",
-    "streamUrl": "https://fta.ektv.in/live/697/master.m3u8",
-    "backupUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8",
-    "isTataPlay": true
+    "badge": "Sun Network • 1080p HD",
+    "logo": "https://sund-images.sunnxt.com/194389/300x300_SunNeoHD_194389_6a797730-94d9-4f0e-96bb-10013d126b95.png",
+    "streamUrl": "https://d1iwj24qiokrul.cloudfront.net/live/media/Sun_Neo_HD/hls_fta/Sun_Neo_HD.m3u8",
+    "backupUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8"
   },
-
   {
     "id": "star-vijay-hd",
     "name": "Star Vijay HD",
@@ -580,11 +96,10 @@ const INITIAL_TATAPLAY_CHANNELS = [
     "genre": "Entertainment",
     "language": "Tamil",
     "resolution": "1080p",
-    "badge": "Tata Play • 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11400-j88l28s0-v1/imageContent-11400-j88l28s0-m1.png",
+    "badge": "Tamil Live HD",
+    "logo": "https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/698/1782289770698-h.jpg",
     "streamUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8",
-    "backupUrl": "https://mumt07.tangotv.in/zHjX9OFlTHANTHIONE/index.m3u8",
-    "isTataPlay": true
+    "backupUrl": "https://mumt07.tangotv.in/zHjX9OFlTHANTHIONE/index.m3u8"
   },
   {
     "id": "colors-tamil-hd",
@@ -593,63 +108,10 @@ const INITIAL_TATAPLAY_CHANNELS = [
     "genre": "Entertainment",
     "language": "Tamil",
     "resolution": "1080p",
-    "badge": "Tata Play • 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11406-j88l2v74-v1/imageContent-11406-j88l2v74-m1.png",
+    "badge": "Tamil Live HD",
+    "logo": "https://dtil.tmsimg.com/assets/s158241_ld_h15_aa.png?lock=720x540",
     "streamUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:colorstamilhd11.smil/playlist.m3u8",
-    "backupUrl": "https://mumt07.tangotv.in/zHjX9OFlTHANTHIONE/index.m3u8",
-    "isTataPlay": true
-  },
-  {
-    "id": "zee-tamil-hd",
-    "name": "Zee Tamil HD",
-    "category": "Tamil",
-    "genre": "Entertainment",
-    "language": "Tamil",
-    "resolution": "1080p",
-    "badge": "Tata Play • 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11410-j88l32lc-v1/imageContent-11410-j88l32lc-m1.png",
-    "streamUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:zeetamil1.smil/playlist.m3u8",
-    "backupUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8",
-    "isTataPlay": true
-  },
-  {
-    "id": "dd-sports-hd",
-    "name": "DD Sports HD (Cricket & National Sports)",
-    "category": "Sports",
-    "genre": "Sports",
-    "language": "Hindi",
-    "resolution": "1080p",
-    "badge": "Tata Play • 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11390-j88l186o-v1/imageContent-11390-j88l186o-m1.png",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1161/master.m3u8",
-    "backupUrl": "https://mumt07.tangotv.in/zHjX9OFlDDSPORTS/index.m3u8",
-    "isTataPlay": true
-  },
-  {
-    "id": "ktv-tamil-movies",
-    "name": "KTV HD - Tamil Movies 24/7",
-    "category": "Tamil",
-    "genre": "Movies",
-    "language": "Tamil",
-    "resolution": "1080p",
-    "badge": "Tata Play • 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11400-j88l28s0-v1/imageContent-11400-j88l28s0-m1.png",
-    "streamUrl": "https://fta.ektv.in/live/697/master.m3u8",
-    "backupUrl": "https://mumt04.tangotv.in/m18aqlK4GOLDMINEMOVIES/index.m3u8",
-    "isTataPlay": true
-  },
-  {
-    "id": "star-sports-tamil",
-    "name": "Star Sports 1 Tamil HD",
-    "category": "Sports",
-    "genre": "Sports",
-    "language": "Tamil",
-    "resolution": "1080p",
-    "badge": "Tata Play • 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11394-j88l1m1c-v1/imageContent-11394-j88l1m1c-m1.png",
-    "streamUrl": "https://real-vk.proxy.nellaiiptv.com/SDMEDIA/index.m3u8",
-    "backupUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8",
-    "isTataPlay": true
+    "backupUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8"
   },
   {
     "id": "polimer-tv",
@@ -658,46 +120,82 @@ const INITIAL_TATAPLAY_CHANNELS = [
     "genre": "Entertainment",
     "language": "Tamil",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11406-j88l2v74-v1/imageContent-11406-j88l2v74-m1.png",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1241/master.m3u8",
-    "isTataPlay": true
-  },
-  {
-    "id": "thanthi-tv",
-    "name": "Thanthi TV HD",
-    "category": "Tamil",
-    "genre": "News",
-    "language": "Tamil",
-    "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11414-j88l3e9c-v1/imageContent-11414-j88l3e9c-m1.png",
-    "streamUrl": "https://streams.tangotv.in/THANTHITV/ORIGIN/index.m3u8",
-    "isTataPlay": true
+    "badge": "Tamil Live HD",
+    "logo": "https://dtil.tmsimg.com/assets/s143665_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://mumt04.tangotv.in/m18aqlK4POLIMERTV/index.m3u8",
+    "backupUrl": "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/PolimerTV.m3u8"
   },
   {
     "id": "thanthi-one",
-    "name": "Thanthi One (Movies & Serials)",
+    "name": "Thanthi One Movies",
     "category": "Tamil",
     "genre": "Movies",
     "language": "Tamil",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11414-j88l3e9c-v1/imageContent-11414-j88l3e9c-m1.png",
+    "badge": "Tamil Movies HD",
+    "logo": "https://dtil.tmsimg.com/assets/s158791_ld_h15_aa.png?lock=720x540",
     "streamUrl": "https://mumt07.tangotv.in/zHjX9OFlTHANTHIONE/index.m3u8",
-    "isTataPlay": true
+    "backupUrl": "https://yuppmedtaorire.akamaized.net/v1/master/a0d007312bfd99c47f76b77ae26b1ccdaae76cb1/murasu_nim_https/050522/murasu/playlist.m3u8"
   },
   {
-    "id": "sathiyam-tv",
-    "name": "Sathiyam TV 24x7",
+    "id": "kalaignar-murasu",
+    "name": "Kalaignar Murasu Movies",
     "category": "Tamil",
-    "genre": "News",
+    "genre": "Movies",
     "language": "Tamil",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11418-j88l3q14-v1/imageContent-11418-j88l3q14-m1.png",
-    "streamUrl": "https://mumt07.tangotv.in/zHjX9OFlSATHIYAMTV/index.m3u8",
-    "isTataPlay": true
+    "badge": "Tamil Movies",
+    "logo": "https://dtil.tmsimg.com/assets/s143561_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://yuppmedtaorire.akamaized.net/v1/master/a0d007312bfd99c47f76b77ae26b1ccdaae76cb1/murasu_nim_https/050522/murasu/playlist.m3u8",
+    "backupUrl": "https://mumt07.tangotv.in/zHjX9OFlTHANTHIONE/index.m3u8"
+  },
+  {
+    "id": "kalaignar-tv",
+    "name": "Kalaignar TV",
+    "category": "Tamil",
+    "genre": "Entertainment",
+    "language": "Tamil",
+    "resolution": "720p",
+    "badge": "Tamil Live",
+    "logo": "https://dtil.tmsimg.com/assets/s143249_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://segment.yuppcdn.net/240122/kalaignartv/playlist.m3u8",
+    "backupUrl": "https://mumt04.tangotv.in/m18aqlK4POLIMERTV/index.m3u8"
+  },
+  {
+    "id": "sirippoli-tv",
+    "name": "Sirippoli TV Comedy",
+    "category": "Tamil",
+    "genre": "Entertainment",
+    "language": "Tamil",
+    "resolution": "720p",
+    "badge": "Tamil Comedy",
+    "logo": "https://dtil.tmsimg.com/assets/s143791_ld_h9_aa.png?lock=720x540",
+    "streamUrl": "https://segment.yuppcdn.net/240122/siripoli/playlist.m3u8",
+    "backupUrl": "https://yuppmedtaorire.akamaized.net/v1/master/a0d007312bfd99c47f76b77ae26b1ccdaae76cb1/murasu_nim_https/050522/murasu/playlist.m3u8"
+  },
+  {
+    "id": "puthuyugam-tv",
+    "name": "Puthuyugam TV",
+    "category": "Tamil",
+    "genre": "Entertainment",
+    "language": "Tamil",
+    "resolution": "720p",
+    "badge": "Tamil Live",
+    "logo": "https://dtil.tmsimg.com/assets/s143683_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://mumt04.tangotv.in/m18aqlK4PUTHUYUGAMTV/index.m3u8",
+    "backupUrl": "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/PuthuyugamTV.m3u8"
+  },
+  {
+    "id": "raj-tv",
+    "name": "Raj TV",
+    "category": "Tamil",
+    "genre": "Entertainment",
+    "language": "Tamil",
+    "resolution": "1080p",
+    "badge": "Tamil Live HD",
+    "logo": "https://dtil.tmsimg.com/assets/s143708_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://livestream.rajtv.tv/hlslive/Admin/px08241087/live/RAJTV/master_1.m3u8",
+    "backupUrl": "https://mumt04.tangotv.in/m18aqlK4POLIMERTV/index.m3u8"
   },
   {
     "id": "vendhar-tv",
@@ -705,11 +203,11 @@ const INITIAL_TATAPLAY_CHANNELS = [
     "category": "Tamil",
     "genre": "Entertainment",
     "language": "Tamil",
-    "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11410-j88l32lc-v1/imageContent-11410-j88l32lc-m1.png",
-    "streamUrl": "https://mumt04.tangotv.in/m18aqlK4VENDHARTV/index.m3u8",
-    "isTataPlay": true
+    "resolution": "720p",
+    "badge": "Tamil Live",
+    "logo": "https://i.imgur.com/okesED3.png",
+    "streamUrl": "https://fta.ektv.in/live/223/master.m3u8",
+    "backupUrl": "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/VendharTV.m3u8"
   },
   {
     "id": "vasanth-tv",
@@ -717,11 +215,23 @@ const INITIAL_TATAPLAY_CHANNELS = [
     "category": "Tamil",
     "genre": "Entertainment",
     "language": "Tamil",
-    "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11412-j88l38fc-v1/imageContent-11412-j88l38fc-m1.png",
-    "streamUrl": "https://mumt04.tangotv.in/m18aqlK4VASANTHTV/index.m3u8",
-    "isTataPlay": true
+    "resolution": "720p",
+    "badge": "Tamil Live",
+    "logo": "https://dtil.tmsimg.com/assets/s144061_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://fta.ektv.in/live/228/master.m3u8",
+    "backupUrl": "https://fta.ektv.in/live/679/master.m3u8"
+  },
+  {
+    "id": "makkal-tv",
+    "name": "Makkal TV",
+    "category": "Tamil",
+    "genre": "Entertainment",
+    "language": "Tamil",
+    "resolution": "720p",
+    "badge": "Tamil Live",
+    "logo": "https://dtil.tmsimg.com/assets/s143296_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://5k8q87azdy4v-hls-live.wmncdn.net/MAKKAL/271ddf829afeece44d8732757fba1a66.sdp/playlist.m3u8",
+    "backupUrl": "https://fta.ektv.in/live/679/master.m3u8"
   },
   {
     "id": "dd-tamil-hd",
@@ -730,10 +240,70 @@ const INITIAL_TATAPLAY_CHANNELS = [
     "genre": "Entertainment",
     "language": "Tamil",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11422-j88l41tc-v1/imageContent-11422-j88l41tc-m1.png",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1737/master.m3u8",
-    "isTataPlay": true
+    "badge": "National Tamil",
+    "logo": "https://dtil.tmsimg.com/assets/s142797_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://fta.ektv.in/live/679/master.m3u8",
+    "backupUrl": "https://d2lk5u59tns74c.cloudfront.net/out/v1/abf46b14847e45499f4a47f3a9afe93d/index.m3u8"
+  },
+  {
+    "id": "news18-tamil-nadu",
+    "name": "News18 Tamil Nadu",
+    "category": "Tamil",
+    "genre": "News",
+    "language": "Tamil",
+    "resolution": "1080p",
+    "badge": "Tamil News HD",
+    "logo": "https://dtil.tmsimg.com/assets/s143619_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://n18syndication.akamaized.net/bpk-tv/News18_Tamil_Nadu_NW18_MOB/output01/master.m3u8",
+    "backupUrl": "https://streams.tangotv.in/THANTHITV/ORIGIN/index.m3u8"
+  },
+  {
+    "id": "thanthi-tv",
+    "name": "Thanthi TV HD",
+    "category": "Tamil",
+    "genre": "News",
+    "language": "Tamil",
+    "resolution": "1080p",
+    "badge": "Tamil News HD",
+    "logo": "https://dtil.tmsimg.com/assets/s144000_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://streams.tangotv.in/THANTHITV/ORIGIN/index.m3u8",
+    "backupUrl": "https://mumt03.tangotv.in/Dsly5z3HTHANTHITV/index.m3u8"
+  },
+  {
+    "id": "puthiya-thalaimurai",
+    "name": "Puthiya Thalaimurai",
+    "category": "Tamil",
+    "genre": "News",
+    "language": "Tamil",
+    "resolution": "1080p",
+    "badge": "Tamil News HD",
+    "logo": "https://d229kpbsb5jevy.cloudfront.net/yupptvnew/content/common/channel/logos/yattyv.png",
+    "streamUrl": "https://mumt07.tangotv.in/zHjX9OFlPUTHIYATHALAIMURAI/index.m3u8",
+    "backupUrl": "https://streams.tangotv.in/PUTHIYATHALAIMURAI/ORIGIN/index.m3u8"
+  },
+  {
+    "id": "polimer-news",
+    "name": "Polimer News",
+    "category": "Tamil",
+    "genre": "News",
+    "language": "Tamil",
+    "resolution": "1080p",
+    "badge": "Tamil News 24x7",
+    "logo": "https://dtil.tmsimg.com/assets/s143664_ld_h9_aa.png?lock=720x540",
+    "streamUrl": "https://mumt05.tangotv.in/87NeALx2POLIMERNEWS/index.m3u8",
+    "backupUrl": "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/PolimerNews.m3u8"
+  },
+  {
+    "id": "news7-tamil",
+    "name": "News 7 Tamil",
+    "category": "Tamil",
+    "genre": "News",
+    "language": "Tamil",
+    "resolution": "1080p",
+    "badge": "Tamil News HD",
+    "logo": "https://i.imgur.com/UjlbR4o.png",
+    "streamUrl": "https://mumt07.tangotv.in/zHjX9OFlNEWS7TAMIL/index.m3u8",
+    "backupUrl": "https://streams.tangotv.in/NEWS7TAMIL/ORIGIN/index.m3u8"
   },
   {
     "id": "news-tamil-24x7",
@@ -742,22 +312,46 @@ const INITIAL_TATAPLAY_CHANNELS = [
     "genre": "News",
     "language": "Tamil",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11416-j88l3ka0-v1/imageContent-11416-j88l3ka0-m1.png",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1433/master.m3u8",
-    "isTataPlay": true
+    "badge": "Tamil News 24x7",
+    "logo": "https://dtil.tmsimg.com/assets/s143623_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://streams.tangotv.in/NEWSTAMIL24X7/ORIGIN/index.m3u8",
+    "backupUrl": "https://stream.ottlive.co.in/newstamil/index.m3u8"
   },
   {
-    "id": "chithiram-tv",
-    "name": "Chithiram TV (Kids Tamil)",
-    "category": "Kids",
-    "genre": "Kids",
+    "id": "sathiyam-tv",
+    "name": "Sathiyam TV 24x7",
+    "category": "Tamil",
+    "genre": "News",
     "language": "Tamil",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11426-j88l4ds4-v1/imageContent-11426-j88l4ds4-m1.png",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1243/master.m3u8",
-    "isTataPlay": true
+    "badge": "Tamil News",
+    "logo": "https://dtil.tmsimg.com/assets/s143765_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://mumt07.tangotv.in/zHjX9OFlSATHIYAMTV/index.m3u8",
+    "backupUrl": "https://streams.tangotv.in/THANTHITV/ORIGIN/index.m3u8"
+  },
+  {
+    "id": "malaimurasu-news",
+    "name": "Malaimurasu Seithigal",
+    "category": "Tamil",
+    "genre": "News",
+    "language": "Tamil",
+    "resolution": "1080p",
+    "badge": "Tamil News",
+    "logo": "https://dtil.tmsimg.com/assets/s143297_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://fta.ektv.in/live/690/master.m3u8",
+    "backupUrl": "https://amg17783-amg17783c1-amgplt0173.playout.now3.amagi.tv/playlist/amg17783-amg17783c1-amgplt0173/playlist.m3u8"
+  },
+  {
+    "id": "kalaignar-seithigal",
+    "name": "Kalaignar Seithigal",
+    "category": "Tamil",
+    "genre": "News",
+    "language": "Tamil",
+    "resolution": "720p",
+    "badge": "Tamil News",
+    "logo": "https://dtil.tmsimg.com/assets/s143769_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/KalaignarSeithigal.m3u8",
+    "backupUrl": "https://streams.tangotv.in/THANTHITV/ORIGIN/index.m3u8"
   },
   {
     "id": "7s-music",
@@ -765,72 +359,107 @@ const INITIAL_TATAPLAY_CHANNELS = [
     "category": "Music",
     "genre": "Music",
     "language": "Tamil",
-    "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11430-j88l4pv4-v1/imageContent-11430-j88l4pv4-m1.png",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1257/master.m3u8",
-    "isTataPlay": true
+    "resolution": "720p",
+    "badge": "Tamil Hits",
+    "logo": "https://i.imgur.com/zDiIhdN.png",
+    "streamUrl": "https://fta.ektv.in/live/771/master.m3u8",
+    "backupUrl": "https://mumt07.tangotv.in/zHjX9OFlPEPPERS/index.m3u8"
   },
   {
     "id": "peppers-tv",
-    "name": "Peppers TV Tamil Hits",
+    "name": "Peppers TV Tamil Music",
+    "category": "Music",
+    "genre": "Music",
+    "language": "Tamil",
+    "resolution": "720p",
+    "badge": "Tamil Music",
+    "logo": "https://i.imgur.com/5PyJj2n.png",
+    "streamUrl": "https://mumt07.tangotv.in/zHjX9OFlPEPPERS/index.m3u8",
+    "backupUrl": "https://fta.ektv.in/live/771/master.m3u8"
+  },
+  {
+    "id": "raj-musix-tamil",
+    "name": "Raj Musix Tamil",
     "category": "Music",
     "genre": "Music",
     "language": "Tamil",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11432-j88l4vrk-v1/imageContent-11432-j88l4vrk-m1.png",
-    "streamUrl": "https://cdn.pishow.tv/ott/live/1383/master.m3u8",
-    "isTataPlay": true
+    "badge": "Tamil Songs HD",
+    "logo": "https://dtil.tmsimg.com/assets/s143707_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://livestream.rajtv.tv/hlslive/Admin/px08241087/live/Raj_Musix/master_1.m3u8",
+    "backupUrl": "https://fta.ektv.in/live/771/master.m3u8"
   },
   {
-    "id": "star-sports-1-hd",
-    "name": "Star Sports 1 HD",
-    "category": "Sports",
-    "genre": "Sports",
-    "language": "English",
-    "resolution": "1080p",
-    "badge": "Tata Play • 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11390-j88l186o-v1/imageContent-11390-j88l186o-m1.png",
-    "streamUrl": "https://real-vk.proxy.nellaiiptv.com/SDMEDIA/index.m3u8",
-    "backupUrl": "https://cdn.pishow.tv/ott/live/1161/master.m3u8",
-    "isTataPlay": true
+    "id": "isai-aruvi",
+    "name": "Isai Aruvi Tamil",
+    "category": "Music",
+    "genre": "Music",
+    "language": "Tamil",
+    "resolution": "720p",
+    "badge": "Tamil Hits",
+    "logo": "https://dtil.tmsimg.com/assets/s143212_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://segment.yuppcdn.net/140622/isaiaruvi/playlist.m3u8",
+    "backupUrl": "https://fta.ektv.in/live/771/master.m3u8"
   },
   {
-    "id": "sony-sports-ten-1-hd",
-    "name": "Sony Sports Ten 1 HD",
-    "category": "Sports",
-    "genre": "Sports",
-    "language": "English",
-    "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11392-j88l1e20-v1/imageContent-11392-j88l1e20-m1.png",
-    "streamUrl": "https://r2.amml.in/sony-ten-3-hd/live.m3u8",
-    "isTataPlay": true
+    "id": "wow-kidz-tamil",
+    "name": "WOW Kidz Tamil",
+    "category": "Kids",
+    "genre": "Kids",
+    "language": "Tamil",
+    "resolution": "720p",
+    "badge": "Tamil Cartoons",
+    "logo": "https://d229kpbsb5jevy.cloudfront.net/yupptvnew/content/common/channel/logos/mjvezt.png",
+    "streamUrl": "https://yuppparoriglin.akamaized.net/181224/smil:wowkidztam.smil/playlist.m3u8?hdnts=st=1735898689~exp=1835898688~acl=*~hmac=f5fe24724fe05481e3841f9eb5ab8efdee0a3dd83645ae9dcf45703f525bab7b",
+    "backupUrl": "https://cc-szrmqvu8zkg16.akamaized.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-szrmqvu8zkg16/greengold/stream/grngld/playlist.m3u8"
   },
   {
-    "id": "sony-liv-sports-live",
-    "name": "Sony LIV Sports Live HD",
-    "category": "Sports",
-    "genre": "Sports",
+    "id": "green-gold-tv",
+    "name": "Green Gold Kids",
+    "category": "Kids",
+    "genre": "Kids",
     "language": "Multi",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11392-j88l1e20-v1/imageContent-11392-j88l1e20-m1.png",
-    "streamUrl": "https://dai.google.com/linear/hls/event/7f3Wv6f7QEKfQna22jHqLQ/master.m3u8",
-    "isTataPlay": true
+    "badge": "Chhota Bheem & Kids",
+    "logo": "https://i.ibb.co/TDPsPVkT/Greengoldtv.png",
+    "streamUrl": "https://cc-szrmqvu8zkg16.akamaized.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-szrmqvu8zkg16/greengold/stream/grngld/playlist.m3u8",
+    "backupUrl": "https://cc-4bhi5osabejc9.akamaized.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-4bhi5osabejc9/junglebook.m3u8"
+  },
+  {
+    "id": "jungle-book-tv",
+    "name": "The Jungle Book",
+    "category": "Kids",
+    "genre": "Kids",
+    "language": "English",
+    "resolution": "1080p",
+    "badge": "Kids Cartoons HD",
+    "logo": "https://pash.ink/storage/uploads/JungleBook_Logo.png",
+    "streamUrl": "https://cc-4bhi5osabejc9.akamaized.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-4bhi5osabejc9/junglebook.m3u8",
+    "backupUrl": "https://cc-szrmqvu8zkg16.akamaized.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-szrmqvu8zkg16/greengold/stream/grngld/playlist.m3u8"
+  },
+  {
+    "id": "dd-sports-hd",
+    "name": "DD Sports HD",
+    "category": "Sports",
+    "genre": "Sports",
+    "language": "Hindi",
+    "resolution": "1080p",
+    "badge": "India Sports HD",
+    "logo": "https://xstreamcp-assets-msp.streamready.in/assets/LIVETV/LIVECHANNEL/LIVETV_LIVETVCHANNEL_DD_SPORTS_HD/images/LOGO_HD/LOGO_HD_image.png",
+    "streamUrl": "https://mumbai-edge.smartplaytv.in/DDSportsHD/index.m3u8",
+    "backupUrl": "https://fta.ektv.in/live/280/master.m3u8"
   },
   {
     "id": "redbull-tv",
-    "name": "Red Bull TV Live Sports HD",
+    "name": "Red Bull TV Live HD",
     "category": "Sports",
     "genre": "Sports",
     "language": "English",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11396-j88l1rqg-v1/imageContent-11396-j88l1rqg-m1.png",
+    "badge": "Global Action Sports",
+    "logo": "https://i.postimg.cc/8c78JM28/image.png",
     "streamUrl": "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8",
-    "isTataPlay": true
+    "backupUrl": "https://skynewsau-live-premium.akamaized.net/hls/live/2105307/foxsportsnews/live_1080p.m3u8"
   },
   {
     "id": "fox-sports-news",
@@ -839,58 +468,22 @@ const INITIAL_TATAPLAY_CHANNELS = [
     "genre": "Sports",
     "language": "English",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11398-j88l1xmw-v1/imageContent-11398-j88l1xmw-m1.png",
+    "badge": "Live Sports Desk",
+    "logo": "https://i.imgur.com/FhMQrJk.png",
     "streamUrl": "https://skynewsau-live-premium.akamaized.net/hls/live/2105307/foxsportsnews/live_1080p.m3u8",
-    "isTataPlay": true
+    "backupUrl": "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8"
   },
   {
-    "id": "cbs-sports-golazo",
-    "name": "CBS Sports Golazo HD",
-    "category": "Sports",
-    "genre": "Sports",
-    "language": "English",
-    "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11398-j88l1xmw-v1/imageContent-11398-j88l1xmw-m1.png",
-    "streamUrl": "https://dai.google.com/linear/hls/event/7f3Wv6f7QEKfQna22jHqLQ/master.m3u8",
-    "isTataPlay": true
-  },
-  {
-    "id": "gemini-tv-hd",
-    "name": "Gemini TV HD",
+    "id": "star-maa-movies",
+    "name": "Star Maa Movies HD",
     "category": "Telugu",
-    "genre": "Entertainment",
+    "genre": "Movies",
     "language": "Telugu",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11440-j88l5f6w-v1/imageContent-11440-j88l5f6w-m1.png",
-    "streamUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starmaa1.smil/chunklist_b2628000.m3u8",
-    "isTataPlay": true
-  },
-  {
-    "id": "zee-telugu-hd",
-    "name": "Zee Telugu HD",
-    "category": "Telugu",
-    "genre": "Entertainment",
-    "language": "Telugu",
-    "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11442-j88l5los-v1/imageContent-11442-j88l5los-m1.png",
-    "streamUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:maamovies.smil/chunklist_b2628000.m3u8",
-    "isTataPlay": true
-  },
-  {
-    "id": "star-maa-hd",
-    "name": "Star Maa HD",
-    "category": "Telugu",
-    "genre": "Entertainment",
-    "language": "Telugu",
-    "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11444-j88l5rac-v1/imageContent-11444-j88l5rac-m1.png",
-    "streamUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starmaa1.smil/chunklist_b2628000.m3u8",
-    "isTataPlay": true
+    "badge": "Telugu Movies HD",
+    "logo": "https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/2722/1782288522722-h.jpg",
+    "streamUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:maamovies.smil/playlist.m3u8",
+    "backupUrl": "https://d1qkhu31k9gfli.cloudfront.net/v1/a801314f85894ba289029d23aae579a7/airt16KSW.m3u8"
   },
   {
     "id": "etv-telugu-hd",
@@ -899,46 +492,34 @@ const INITIAL_TATAPLAY_CHANNELS = [
     "genre": "Entertainment",
     "language": "Telugu",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11446-j88l5x3k-v1/imageContent-11446-j88l5x3k-m1.png",
-    "streamUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:maamovies.smil/chunklist_b2628000.m3u8",
-    "isTataPlay": true
+    "badge": "Telugu Live HD",
+    "logo": "https://dtil.tmsimg.com/assets/GNLZZGG002EF2L0.png?lock=720x540",
+    "streamUrl": "https://d1qkhu31k9gfli.cloudfront.net/v1/a801314f85894ba289029d23aae579a7/airt16KSW.m3u8",
+    "backupUrl": "https://cc-wie8j8y69d2uy.akamaized.net/WWBI/Amagi/ETV_Comedy_IN/playlist.m3u8"
   },
   {
-    "id": "9x-jalwa",
-    "name": "9X Jalwa Bollywood Hits HD",
-    "category": "Hindi",
-    "genre": "Music",
-    "language": "Hindi",
+    "id": "etv-comedy",
+    "name": "ETV Comedy HD",
+    "category": "Telugu",
+    "genre": "Entertainment",
+    "language": "Telugu",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11450-j88l68o8-v1/imageContent-11450-j88l68o8-m1.png",
-    "streamUrl": "https://wiselp.wiseplayout.com/9X_Jalwa/master.m3u8",
-    "isTataPlay": true
+    "badge": "Telugu Comedy",
+    "logo": "https://jiotvimages.cdn.jio.com/dare_images/images/ETV_Comedy.png",
+    "streamUrl": "https://cc-wie8j8y69d2uy.akamaized.net/WWBI/Amagi/ETV_Comedy_IN/playlist.m3u8",
+    "backupUrl": "https://d1qkhu31k9gfli.cloudfront.net/v1/a801314f85894ba289029d23aae579a7/airt16KSW.m3u8"
   },
   {
-    "id": "star-plus-hd",
-    "name": "Star Plus HD",
+    "id": "colors-hd",
+    "name": "Colors HD",
     "category": "Hindi",
     "genre": "Entertainment",
     "language": "Hindi",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11452-j88l6ef4-v1/imageContent-11452-j88l6ef4-m1.png",
-    "streamUrl": "https://mumt04.tangotv.in/m18aqlK4GOLDMINEMOVIES/index.m3u8",
-    "isTataPlay": true
-  },
-  {
-    "id": "sony-sab-hd",
-    "name": "Sony SAB HD",
-    "category": "Hindi",
-    "genre": "Entertainment",
-    "language": "Hindi",
-    "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11454-j88l6k40-v1/imageContent-11454-j88l6k40-m1.png",
-    "streamUrl": "https://mumt03.tangotv.in/Dsly5z3HGOLDMINESBOLLYWOOD/index.m3u8",
-    "isTataPlay": true
+    "badge": "Hindi Live HD",
+    "logo": "https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/108/1782291760108-h.jpg",
+    "streamUrl": "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/sg/YuppTV/ColorsAPAC.m3u8",
+    "backupUrl": "https://mumt04.tangotv.in/m18aqlK4GOLDMINES/index.m3u8"
   },
   {
     "id": "colors-cineplex-hd",
@@ -947,10 +528,118 @@ const INITIAL_TATAPLAY_CHANNELS = [
     "genre": "Movies",
     "language": "Hindi",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11456-j88l6ptg-v1/imageContent-11456-j88l6ptg-m1.png",
-    "streamUrl": "https://mumt06.tangotv.in/qYyB8fXVB4UMOVIES/index.m3u8",
-    "isTataPlay": true
+    "badge": "Hindi Movies HD",
+    "logo": "https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/3042/1782291173042-h.jpg",
+    "streamUrl": "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/gb/YuppTV/ColorsCineplexUK.m3u8",
+    "backupUrl": "https://mumt04.tangotv.in/m18aqlK4GOLDMINEMOVIES/index.m3u8"
+  },
+  {
+    "id": "goldmines-movies",
+    "name": "Goldmines Blockbusters HD",
+    "category": "Movies",
+    "genre": "Movies",
+    "language": "Hindi",
+    "resolution": "1080p",
+    "badge": "Hindi Movies 24/7",
+    "logo": "https://dtil.tmsimg.com/assets/s143087_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://mumt04.tangotv.in/m18aqlK4GOLDMINES/index.m3u8",
+    "backupUrl": "https://mumt04.tangotv.in/m18aqlK4GOLDMINEMOVIES/index.m3u8"
+  },
+  {
+    "id": "goldmines-bollywood",
+    "name": "Goldmines Bollywood HD",
+    "category": "Hindi",
+    "genre": "Movies",
+    "language": "Hindi",
+    "resolution": "1080p",
+    "badge": "Bollywood 24/7",
+    "logo": "https://i.imgur.com/6mNQ9mM.png",
+    "streamUrl": "https://mumt03.tangotv.in/Dsly5z3HGOLDMINESBOLLYWOOD/index.m3u8",
+    "backupUrl": "https://fta.ektv.in/live/584/master.m3u8"
+  },
+  {
+    "id": "goldmines-action",
+    "name": "Goldmines Action HD",
+    "category": "Movies",
+    "genre": "Movies",
+    "language": "Hindi",
+    "resolution": "1080p",
+    "badge": "Action Cinema 24/7",
+    "logo": "https://yt3.googleusercontent.com/_X6U6bMLF-pTu5wBMFwsSI6aubGrXk2B0kUKdGiLIMqFLyDIne4Ot4ro76BS1S8fX3pWcCwS=s900-c-k-c0x00ffffff-no-rj",
+    "streamUrl": "https://fta.ektv.in/live/584/master.m3u8",
+    "backupUrl": "https://mumt04.tangotv.in/m18aqlK4GOLDMINES/index.m3u8"
+  },
+  {
+    "id": "zee-south-flix",
+    "name": "Zee South Flix",
+    "category": "Movies",
+    "genre": "Movies",
+    "language": "Hindi",
+    "resolution": "1080p",
+    "badge": "South Dubbed Hits",
+    "logo": "https://d3bd0tgyk368z1.cloudfront.net/zeelg/LG%20logo%20artwork/400x200/zsouthflix.png",
+    "streamUrl": "https://amg00862-amg00862c9-amgplt0173.playout.now3.amagi.tv/playlist/amg00862-amg00862c9-amgplt0173/playlist.m3u8",
+    "backupUrl": "https://mumt04.tangotv.in/m18aqlK4GOLDMINES/index.m3u8"
+  },
+  {
+    "id": "9x-jalwa-music",
+    "name": "9X Jalwa Music HD",
+    "category": "Music",
+    "genre": "Music",
+    "language": "Hindi",
+    "resolution": "1080p",
+    "badge": "Bollywood Music",
+    "logo": "https://dtil.tmsimg.com/assets/s158134_ld_h15_aa.png?lock=720x540",
+    "streamUrl": "https://wiselp.wiseplayout.com/9X_Jalwa/master.m3u8",
+    "backupUrl": "https://fta.ektv.in/live/771/master.m3u8"
+  },
+  {
+    "id": "sun-surya-hd",
+    "name": "Sun Surya TV HD",
+    "category": "Malayalam",
+    "genre": "Entertainment",
+    "language": "Malayalam",
+    "resolution": "1080p",
+    "badge": "Sun Network HD",
+    "logo": "https://jiotvimages.cdn.jio.com/dare_images/images/Surya_HD.png",
+    "streamUrl": "https://d3dt6rg724ecr3.cloudfront.net/SuryaTv/SuryaTV-HDR10-IN-index.m3u8",
+    "backupUrl": "https://fta.ektv.in/live/697/master.m3u8"
+  },
+  {
+    "id": "asianet-me",
+    "name": "Asianet Middle East HD",
+    "category": "Malayalam",
+    "genre": "Entertainment",
+    "language": "Malayalam",
+    "resolution": "1080p",
+    "badge": "Malayalam Live HD",
+    "logo": "https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/7408/1782289617408-h.jpg",
+    "streamUrl": "https://fta.ektv.in/live/697/master.m3u8",
+    "backupUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:asianetmovies.smil/chunklist_b1928000.m3u8"
+  },
+  {
+    "id": "asianet-movies",
+    "name": "Asianet Movies HD",
+    "category": "Malayalam",
+    "genre": "Movies",
+    "language": "Malayalam",
+    "resolution": "1080p",
+    "badge": "Malayalam Movies HD",
+    "logo": "https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/7227/1782288617227-h.jpg",
+    "streamUrl": "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:asianetmovies.smil/chunklist_b1928000.m3u8",
+    "backupUrl": "https://fta.ektv.in/live/697/master.m3u8"
+  },
+  {
+    "id": "twentyfour-news",
+    "name": "24 News Malayalam HD",
+    "category": "Malayalam",
+    "genre": "News",
+    "language": "Malayalam",
+    "resolution": "1080p",
+    "badge": "Malayalam News HD",
+    "logo": "https://i.imgur.com/xraizkS.png",
+    "streamUrl": "https://mumt07.tangotv.in/zHjX9OFlTWENTYFOURNEWS/index.m3u8",
+    "backupUrl": "https://fta.ektv.in/live/697/master.m3u8"
   },
   {
     "id": "ndtv-24x7",
@@ -959,58 +648,46 @@ const INITIAL_TATAPLAY_CHANNELS = [
     "genre": "News",
     "language": "English",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11460-j88l71rs-v1/imageContent-11460-j88l71rs-m1.png",
+    "badge": "India News HD",
+    "logo": "https://dtil.tmsimg.com/assets/s154895_ld_h15_aa.png?lock=720x540",
     "streamUrl": "https://ndtv24x7elemarchana.akamaized.net/hls/live/2003678/ndtv24x7/master.m3u8",
-    "isTataPlay": true
+    "backupUrl": "https://cdn-euronews.akamaized.net/live/eds/euronews-en/25002/index.m3u8"
   },
   {
-    "id": "euronews-english-hd",
+    "id": "euronews-hd",
     "name": "Euronews English HD",
     "category": "News",
     "genre": "News",
     "language": "English",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11462-j88l77ls-v1/imageContent-11462-j88l77ls-m1.png",
+    "badge": "Global News HD",
+    "logo": "https://dtil.tmsimg.com/assets/s143038_ld_h15_aa.png?lock=720x540",
     "streamUrl": "https://cdn-euronews.akamaized.net/live/eds/euronews-en/25002/index.m3u8",
-    "isTataPlay": true
+    "backupUrl": "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8"
   },
   {
-    "id": "nasa-tv-ultra",
-    "name": "NASA TV Ultra HD - Live Space",
-    "category": "Knowledge",
-    "genre": "Knowledge",
+    "id": "dw-english",
+    "name": "DW English HD",
+    "category": "News",
+    "genre": "News",
     "language": "English",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11470-j88l7uq0-v1/imageContent-11470-j88l7uq0-m1.png",
-    "streamUrl": "https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8",
-    "isTataPlay": true
+    "badge": "World News HD",
+    "logo": "https://i.imgur.com/MNKkgfa.png",
+    "streamUrl": "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8",
+    "backupUrl": "https://cdn-euronews.akamaized.net/live/eds/euronews-en/25002/index.m3u8"
   },
   {
     "id": "ftv-paris-hd",
-    "name": "Fashion TV Paris HD (FTV)",
+    "name": "Fashion TV Paris HD",
     "category": "Entertainment",
     "genre": "Fashion",
     "language": "English",
     "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11472-j88l80pw-v1/imageContent-11472-j88l80pw-m1.png",
+    "badge": "FTV Official HD",
+    "logo": "https://jiotvimages.cdn.jio.com/dare_images/images/FTV_HD.png",
     "streamUrl": "https://edge-fast3.evrideo.tv/bfdbb576-83f7-11f0-9f89-0200170e3e04_1000028043_HLS/manifest.m3u8",
-    "isTataPlay": true
-  },
-  {
-    "id": "24-news-malayalam",
-    "name": "24 News Malayalam HD",
-    "category": "Malayalam",
-    "genre": "News",
-    "language": "Malayalam",
-    "resolution": "1080p",
-    "badge": "Tata Play \u2022 1080p HD",
-    "logo": "https://ltsk-cdn.s3.eu-west-1.amazonaws.com/jumpstart/Temp_Live/cdn/HLS/Channel/imageContent-11480-j88l8k3k-v1/imageContent-11480-j88l8k3k-m1.png",
-    "streamUrl": "https://mumt07.tangotv.in/zHjX9OFlTWENTYFOURNEWS/index.m3u8",
-    "isTataPlay": true
+    "backupUrl": "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8"
   }
 ];
 
@@ -1025,13 +702,36 @@ class MovieshubLiveTV {
     this.shakaPlayer = null;
     this.lastSyncAt = 0;
 
-    // Load unified Live TV dataset (API + TimStreams 24/7 + verified Tata Play fallback) & auto-sync every 2 hours
+    // Load unified Live TV dataset (API + TimStreams 24/7 + verified base channels) & auto-sync every 2 hours
     this.loadTataPlayChannels();
     if (typeof window !== "undefined" && typeof setInterval !== "undefined") {
       setInterval(() => {
         this.loadTataPlayChannels(true);
       }, 2 * 60 * 60 * 1000);
     }
+  }
+
+  escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  getChannelInitials(name) {
+    const cleaned = String(name || "")
+      .replace(/\(.*?\)|\[.*?\]/g, " ")
+      .replace(/[^a-zA-Z0-9\s]/g, " ")
+      .trim();
+    const stop = new Set(["HD", "UHD", "4K", "LIVE", "TV", "24X7", "24", "7", "THE"]);
+    const words = cleaned.split(/\s+/).filter(Boolean);
+    const sig = words.filter(w => !stop.has(w.toUpperCase()));
+    const src = sig.length ? sig : words;
+    if (!src.length) return "TV";
+    if (src.length === 1) return src[0].slice(0, 2).toUpperCase();
+    return (src[0][0] + src[1][0]).toUpperCase();
   }
 
   async loadTataPlayChannels(force = false) {
@@ -1042,51 +742,78 @@ class MovieshubLiveTV {
     const seenNames = new Set();
     const seenUrls = new Set();
     const normChannelName = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const isBrokenFeed = (u) => {
+      const s = String(u || "").toLowerCase();
+      if (!s) return true;
+      return (
+        s.includes("d2o8pibksxtln6.cloudfront.net") ||
+        s.includes("d2px1d6ssc60fw.cloudfront.net") ||
+        s.includes("bpprod") ||
+        s.includes("bplab") ||
+        s.includes("bitgravity") ||
+        s.includes("vg-republictataplay") ||
+        s.includes("delta1tatasky") ||
+        (s.includes("cable") && s.includes("tataplay")) ||
+        s.includes("cdn.pishow.tv") ||
+        s.includes("nellaiiptv.com") ||
+        s.includes("r2.amml.in") ||
+        s.includes("zeetamil1.smil") ||
+        s.includes("ntv1.akamaized.net") ||
+        s.includes("7f3wv6f7qekfqna22jhqlq") ||
+        s.includes("smil:starmaa1.smil") ||
+        s.includes("tangotv.in/dsly5z3hsun")
+      );
+    };
+    const sanitizeChannel = (ch) => {
+      const copy = { ...ch };
+      let rawLogo = String(copy.logo || "").replace(/&amp;/g, "&").trim();
+      if (/ltsk-cdn\.s3/i.test(rawLogo)) rawLogo = "";
+      copy.logo = rawLogo;
+      return copy;
+    };
     const tryPushChannel = (ch) => {
-      if (!ch || !ch.id) return false;
+      if (!ch || !ch.id || isBrokenFeed(ch.streamUrl)) return false;
       const nKey = normChannelName(ch.name);
       const uKey = String(ch.streamUrl || "").trim();
       if (seenIds.has(ch.id) || (nKey && seenNames.has(nKey)) || (uKey && seenUrls.has(uKey))) return false;
       seenIds.add(ch.id);
       if (nKey) seenNames.add(nKey);
       if (uKey) seenUrls.add(uKey);
-      merged.push(ch);
+      merged.push(sanitizeChannel(ch));
       return true;
     };
     INITIAL_TATAPLAY_CHANNELS.forEach(tryPushChannel);
-    const isBrokenFeed = (u) => {
-      const s = String(u || "");
-      return !s || s.includes("d2o8pibksxtln6.cloudfront.net") || s.includes("bpprod5catchup.akamaized.net") || s.includes("bpprod");
-    };
 
+    let apiLoaded = false;
     try {
       const apiResp = await fetch(`${pfx}/api/livetv${force ? "?refresh=1&t=" + Date.now() : ""}`);
       if (apiResp.ok) {
         const apiData = await apiResp.json();
         const apiChannels = Array.isArray(apiData?.channels) ? apiData.channels : [];
+        if (apiChannels.length > 0) apiLoaded = true;
         for (const ch of apiChannels) {
-          if (!ch || !ch.id || isBrokenFeed(ch.streamUrl)) continue;
           tryPushChannel(ch);
         }
         this.lastSyncAt = Date.now();
       }
     } catch (err) {
-      console.warn("[LiveTV] /api/livetv unavailable, checking dataset fallback:", err);
+      console.warn("[LiveTV] /api/livetv unavailable, using verified baseline channels:", err);
     }
 
-    try {
-      const resp = await fetch("data/tataplay_channels.json?v=20261128_wcx");
-      if (resp.ok) {
-        const fullDataset = await resp.json();
-        if (Array.isArray(fullDataset) && fullDataset.length > 0) {
-          for (const ch of fullDataset) {
-            if (!ch || !ch.id || isBrokenFeed(ch.streamUrl)) continue;
-            tryPushChannel(ch);
+    if (!apiLoaded && merged.length < 30) {
+      try {
+        const resp = await fetch("data/tataplay_channels.json?v=20261203_lumen");
+        if (resp.ok) {
+          const fullDataset = await resp.json();
+          if (Array.isArray(fullDataset) && fullDataset.length > 0) {
+            for (const ch of fullDataset) {
+              tryPushChannel(ch);
+            }
           }
         }
+      } catch (err) {
+        console.warn("[LiveTV] Using verified baseline channels:", err);
       }
-    } catch (err) {
-      console.warn("[LiveTV] Using verified baseline channels:", err);
     }
 
     this.channels = merged;
@@ -1130,7 +857,7 @@ class MovieshubLiveTV {
 
   getFilteredChannels() {
     let list = this.getAllChannels();
-    
+
     if (this.activeCategory !== "all") {
       if (this.activeCategory === "Custom") {
         list = list.filter(c => c.isCustom);
@@ -1186,8 +913,8 @@ class MovieshubLiveTV {
         current = {
           id: "custom-m3u-" + Date.now() + "-" + Math.random().toString(36).substr(2, 6),
           name: "Live Channel",
-          logo: "⚡",
-          category: "Tata Play",
+          logo: "",
+          category: "Live TV",
           resolution: "1080p",
           badge: "Custom M3U",
           isCustom: true
@@ -1238,7 +965,7 @@ class MovieshubLiveTV {
               </button>
               <span class="livetv-badge">LIVE</span>
               <h2 class="livetv-channel-title" id="livetvChannelTitle">Select a Channel</h2>
-              <span class="livetv-category-tag" id="livetvChannelCat">Tata Play Network</span>
+              <span class="livetv-category-tag" id="livetvChannelCat">Movieshub Live Network</span>
             </div>
 
             <!-- Multi-Quality, Multi-Audio & 2h Live Sync -->
@@ -1264,7 +991,7 @@ class MovieshubLiveTV {
             <iframe id="livetvEmbedFrame" class="livetv-iframe-el" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share" allowfullscreen referrerpolicy="no-referrer-when-downgrade" style="display:none;"></iframe>
             <div class="livetv-empty-state" id="livetvEmptyState" style="display:none;">
               <div class="livetv-empty-icon">📺</div>
-              <h3>Watched.cx + Tata Play Live TV</h3>
+              <h3>Movieshub Live TV Network</h3>
               <p>Select any channel from the sidebar or click "Import M3U" to load custom streams.</p>
             </div>
             <div class="livetv-loader" id="livetvLoader" style="display:none;">
@@ -1279,18 +1006,18 @@ class MovieshubLiveTV {
           <div class="livetv-sidebar-header">
             <div style="display:flex;gap:8px;">
               <select class="livetv-select" id="livetvCategorySelect" style="flex:1;">
-                <option value="all">🌟 All Channels (${this.getAllChannels().length})</option>
-                <option value="Tamil">🎭 Tamil (${tamilCount})</option>
-                <option value="Telugu">🎬 Telugu (${teluguCount})</option>
-                <option value="Sports">🏏 Sports (${sportsCount})</option>
-                <option value="Hindi">📺 Hindi (${hindiCount})</option>
-                <option value="Movies">🍿 Movies (${moviesCount})</option>
-                <option value="News">📰 News (${newsCount})</option>
-                <option value="Music">🎶 Music (${musicCount})</option>
-                <option value="Kids">🧒 Kids (${kidsCount})</option>
-                <option value="Knowledge">🧠 Knowledge (${knowCount})</option>
-                <option value="Malayalam">🌴 Malayalam (${malCount})</option>
-                <option value="Custom">⚡ Custom M3U (${this.customChannels.length})</option>
+                <option value="all">All Channels (${this.getAllChannels().length})</option>
+                <option value="Tamil">Tamil (${tamilCount})</option>
+                <option value="Telugu">Telugu (${teluguCount})</option>
+                <option value="Sports">Sports (${sportsCount})</option>
+                <option value="Hindi">Hindi (${hindiCount})</option>
+                <option value="Movies">Movies (${moviesCount})</option>
+                <option value="News">News (${newsCount})</option>
+                <option value="Music">Music (${musicCount})</option>
+                <option value="Kids">Kids (${kidsCount})</option>
+                <option value="Knowledge">Knowledge (${knowCount})</option>
+                <option value="Malayalam">Malayalam (${malCount})</option>
+                <option value="Custom">Custom M3U (${this.customChannels.length})</option>
               </select>
               <button class="livetv-import-btn" id="livetvImportBtn" title="Import M3U Playlist or Stream">
                 + Import M3U
@@ -1304,17 +1031,17 @@ class MovieshubLiveTV {
 
             <div class="livetv-category-tabs" id="livetvCatBar">
               <button class="livetv-cat-btn active" data-cat="all">All</button>
-              <button class="livetv-cat-btn" data-cat="Tamil" id="tabTamil">🎭 Tamil</button>
-              <button class="livetv-cat-btn" data-cat="Telugu" id="tabTelugu">🎬 Telugu</button>
-              <button class="livetv-cat-btn" data-cat="Sports" id="tabSports">🏏 Sports</button>
-              <button class="livetv-cat-btn" data-cat="Hindi" id="tabHindi">📺 Hindi</button>
-              <button class="livetv-cat-btn" data-cat="Movies" id="tabMovies">🍿 Movies</button>
-              <button class="livetv-cat-btn" data-cat="News" id="tabNews">📰 News</button>
-              <button class="livetv-cat-btn" data-cat="Music" id="tabMusic">🎶 Music</button>
-              <button class="livetv-cat-btn" data-cat="Kids" id="tabKids">🧒 Kids</button>
-              <button class="livetv-cat-btn" data-cat="Knowledge" id="tabKnowledge">🧠 Knowledge</button>
-              <button class="livetv-cat-btn" data-cat="Malayalam" id="tabMalayalam">🌴 Malayalam</button>
-              <button class="livetv-cat-btn" data-cat="Custom" id="tabCustom">⚡ Custom</button>
+              <button class="livetv-cat-btn" data-cat="Tamil" id="tabTamil">Tamil</button>
+              <button class="livetv-cat-btn" data-cat="Telugu" id="tabTelugu">Telugu</button>
+              <button class="livetv-cat-btn" data-cat="Sports" id="tabSports">Sports</button>
+              <button class="livetv-cat-btn" data-cat="Hindi" id="tabHindi">Hindi</button>
+              <button class="livetv-cat-btn" data-cat="Movies" id="tabMovies">Movies</button>
+              <button class="livetv-cat-btn" data-cat="News" id="tabNews">News</button>
+              <button class="livetv-cat-btn" data-cat="Music" id="tabMusic">Music</button>
+              <button class="livetv-cat-btn" data-cat="Kids" id="tabKids">Kids</button>
+              <button class="livetv-cat-btn" data-cat="Knowledge" id="tabKnowledge">Knowledge</button>
+              <button class="livetv-cat-btn" data-cat="Malayalam" id="tabMalayalam">Malayalam</button>
+              <button class="livetv-cat-btn" data-cat="Custom" id="tabCustom">Custom</button>
             </div>
           </div>
 
@@ -1329,7 +1056,7 @@ class MovieshubLiveTV {
         <div class="livetv-modal-card">
           <div class="livetv-modal-header">
             <div class="livetv-modal-title">
-              <span>⚡ Import Live Streams & M3U Playlist</span>
+              <span>Import Live Streams & M3U Playlist</span>
             </div>
             <button class="livetv-modal-close" id="livetvModalClose">&times;</button>
           </div>
@@ -1346,7 +1073,7 @@ class MovieshubLiveTV {
             <form id="formAddSingleChannel">
               <div class="livetv-form-group">
                 <label>Channel Name *</label>
-                <input type="text" id="singleChannelName" placeholder="e.g. Star Sports 1 Tamil HD" required />
+                <input type="text" id="singleChannelName" placeholder="e.g. Sun Neo HD" required />
               </div>
               <div class="livetv-form-group">
                 <label>Stream URL (.m3u8 / .mpd) *</label>
@@ -1395,10 +1122,10 @@ class MovieshubLiveTV {
             </div>
             <div style="text-align:center;color:#64748b;font-size:11.5px;margin:8px 0;">— OR PASTE RAW M3U TEXT —</div>
             <div class="livetv-form-group">
-              <textarea id="m3uRawText" rows="5" placeholder="#EXTM3U&#10;#EXTINF:-1 tvg-id=&quot;...&quot; tvg-logo=&quot;...&quot; group-title=&quot;Sports&quot;, Star Sports 1 HD&#10;https://..."></textarea>
+              <textarea id="m3uRawText" rows="5" placeholder="#EXTM3U&#10;#EXTINF:-1 tvg-id=&quot;...&quot; tvg-logo=&quot;...&quot; group-title=&quot;Sports&quot;, DD Sports HD&#10;https://..."></textarea>
             </div>
             <button class="livetv-submit-btn" id="btnImportM3u">Parse & Import Channels</button>
-            <button type="button" class="livetv-clear-all-btn" id="btnLoadSampleM3u" style="margin-top:8px;border-color:rgba(255,255,255,0.2);color:#9ca3af;">⚡ Load Sample M3U Demo</button>
+            <button type="button" class="livetv-clear-all-btn" id="btnLoadSampleM3u" style="margin-top:8px;border-color:rgba(255,255,255,0.2);color:#9ca3af;">Load Sample M3U Demo</button>
           </div>
 
           <!-- Manage Imported Channels Tab -->
@@ -1413,9 +1140,10 @@ class MovieshubLiveTV {
     `;
 
     this.bindEvents();
+    this.updateCounts();
     this.renderChannelList();
 
-    // Auto-select first channel (Star Sports 1 Tamil or KTV HD) to stream instantly
+    // Auto-select first verified channel to stream instantly
     const channels = this.getFilteredChannels();
     if (channels.length > 0) {
       this.playChannel(channels[0]);
@@ -1423,6 +1151,7 @@ class MovieshubLiveTV {
   }
 
   updateCounts() {
+    const allCount = this.getAllChannels().length;
     const tamilCount = this.getChannelsByCategory("Tamil").length;
     const teluguCount = this.getChannelsByCategory("Telugu").length;
     const sportsCount = this.getChannelsByCategory("Sports").length;
@@ -1431,33 +1160,62 @@ class MovieshubLiveTV {
     const newsCount = this.getChannelsByCategory("News").length;
     const musicCount = this.getChannelsByCategory("Music").length;
     const kidsCount = this.getChannelsByCategory("Kids").length;
+    const knowCount = this.getChannelsByCategory("Knowledge").length;
+    const malCount = this.getChannelsByCategory("Malayalam").length;
 
     const elTamil = document.getElementById("tabTamil");
-    if (elTamil) elTamil.textContent = `🎭 Tamil (${tamilCount})`;
+    if (elTamil) elTamil.textContent = `Tamil (${tamilCount})`;
 
     const elTelugu = document.getElementById("tabTelugu");
-    if (elTelugu) elTelugu.textContent = `🎬 Telugu (${teluguCount})`;
+    if (elTelugu) elTelugu.textContent = `Telugu (${teluguCount})`;
 
     const elSports = document.getElementById("tabSports");
-    if (elSports) elSports.textContent = `🏏 Sports (${sportsCount})`;
+    if (elSports) elSports.textContent = `Sports (${sportsCount})`;
 
     const elHindi = document.getElementById("tabHindi");
-    if (elHindi) elHindi.textContent = `📺 Hindi (${hindiCount})`;
+    if (elHindi) elHindi.textContent = `Hindi (${hindiCount})`;
 
     const elMovies = document.getElementById("tabMovies");
-    if (elMovies) elMovies.textContent = `🍿 Movies (${moviesCount})`;
+    if (elMovies) elMovies.textContent = `Movies (${moviesCount})`;
 
     const elNews = document.getElementById("tabNews");
-    if (elNews) elNews.textContent = `📰 News (${newsCount})`;
+    if (elNews) elNews.textContent = `News (${newsCount})`;
 
     const elMusic = document.getElementById("tabMusic");
-    if (elMusic) elMusic.textContent = `🎶 Music (${musicCount})`;
+    if (elMusic) elMusic.textContent = `Music (${musicCount})`;
 
     const elKids = document.getElementById("tabKids");
-    if (elKids) elKids.textContent = `🧒 Kids (${kidsCount})`;
+    if (elKids) elKids.textContent = `Kids (${kidsCount})`;
+
+    const elKnow = document.getElementById("tabKnowledge");
+    if (elKnow) elKnow.textContent = `Knowledge (${knowCount})`;
+
+    const elMal = document.getElementById("tabMalayalam");
+    if (elMal) elMal.textContent = `Malayalam (${malCount})`;
 
     const elCustom = document.getElementById("tabCustom");
-    if (elCustom) elCustom.textContent = `⚡ Custom (${this.customChannels.length})`;
+    if (elCustom) elCustom.textContent = `Custom (${this.customChannels.length})`;
+
+    const catSelect = document.getElementById("livetvCategorySelect");
+    if (catSelect && catSelect.options) {
+      const labelMap = {
+        all: `All Channels (${allCount})`,
+        Tamil: `Tamil (${tamilCount})`,
+        Telugu: `Telugu (${teluguCount})`,
+        Sports: `Sports (${sportsCount})`,
+        Hindi: `Hindi (${hindiCount})`,
+        Movies: `Movies (${moviesCount})`,
+        News: `News (${newsCount})`,
+        Music: `Music (${musicCount})`,
+        Kids: `Kids (${kidsCount})`,
+        Knowledge: `Knowledge (${knowCount})`,
+        Malayalam: `Malayalam (${malCount})`,
+        Custom: `Custom M3U (${this.customChannels.length})`
+      };
+      for (const opt of catSelect.options) {
+        if (labelMap[opt.value]) opt.textContent = labelMap[opt.value];
+      }
+    }
 
     const manageCount = document.getElementById("manageCount");
     if (manageCount) manageCount.textContent = this.customChannels.length;
@@ -1617,7 +1375,7 @@ class MovieshubLiveTV {
             streamUrl: url,
             category: cat,
             resolution: res,
-            logo: logo || "⚡",
+            logo: logo || "",
             badge: "Custom M3U"
           });
           formSingle.reset();
@@ -1626,19 +1384,19 @@ class MovieshubLiveTV {
       });
     }
 
-    // Sample M3U Demo button
+    // Sample M3U Demo button (verified working channels & logos)
     const btnSample = document.getElementById("btnLoadSampleM3u");
     if (btnSample) {
       btnSample.addEventListener("click", () => {
         const rawEl = document.getElementById("m3uRawText");
         if (rawEl) {
           rawEl.value = `#EXTM3U
-#EXTINF:-1 tvg-id="101" tvg-logo="⚡" group-title="Sports", Star Sports 1 Tamil HD
-https://cdn.pishow.tv/ott/live/1161/master.m3u8
-#EXTINF:-1 tvg-id="102" tvg-logo="⚡" group-title="Movies", KTV Movies 24/7 HD
-https://fta.ektv.in/live/697/master.m3u8
-#EXTINF:-1 tvg-id="103" tvg-logo="⚡" group-title="Entertainment", Polimer TV HD
-https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
+#EXTINF:-1 tvg-id="101" tvg-logo="https://xstreamcp-assets-msp.streamready.in/assets/LIVETV/LIVECHANNEL/LIVETV_LIVETVCHANNEL_DD_SPORTS_HD/images/LOGO_HD/LOGO_HD_image.png" group-title="Sports", DD Sports HD
+https://mumbai-edge.smartplaytv.in/DDSportsHD/index.m3u8
+#EXTINF:-1 tvg-id="102" tvg-logo="https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/698/1782289770698-h.jpg" group-title="Tamil", Star Vijay HD
+https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8
+#EXTINF:-1 tvg-id="103" tvg-logo="https://dtil.tmsimg.com/assets/s143665_ld_h15_aa.png?lock=720x540" group-title="Tamil", Polimer TV HD
+https://mumt04.tangotv.in/m18aqlK4POLIMERTV/index.m3u8`;
         }
       });
     }
@@ -1717,11 +1475,11 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
     listEl.innerHTML = this.customChannels.map(ch => `
       <div class="livetv-manage-item">
         <div style="flex:1;overflow:hidden;">
-          <div style="font-weight:600;font-size:12.5px;color:#f4f4f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ch.name}</div>
-          <div style="font-size:11px;color:#a1a1aa;">${ch.category} • ${ch.resolution || "HD"}</div>
+          <div style="font-weight:600;font-size:12.5px;color:#f4f4f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHtml(ch.name)}</div>
+          <div style="font-size:11px;color:#a1a1aa;">${this.escapeHtml(ch.category)} • ${this.escapeHtml(ch.resolution || "HD")}</div>
         </div>
-        <button class="livetv-m-play-btn" data-id="${ch.id}">Play</button>
-        <button class="livetv-m-del-btn" data-id="${ch.id}">Delete</button>
+        <button class="livetv-m-play-btn" data-id="${this.escapeHtml(ch.id)}">Play</button>
+        <button class="livetv-m-del-btn" data-id="${this.escapeHtml(ch.id)}">Delete</button>
       </div>
     `).join("");
 
@@ -1758,20 +1516,26 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
 
     listContainer.innerHTML = filtered.map(ch => {
       const isSelected = this.currentChannel && this.currentChannel.id === ch.id;
-      const logoHtml = (ch.logo && (ch.logo.startsWith("http://") || ch.logo.startsWith("https://")))
-        ? `<div class="livetv-channel-logo"><img src="${ch.logo}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:6px;" onerror="this.parentElement.innerHTML='⚡';" /></div>`
-        : `<div class="livetv-channel-logo">${ch.logo || "⚡"}</div>`;
+      const initials = this.getChannelInitials(ch.name);
+      const rawLogo = String(ch.logo || "").replace(/&amp;/g, "&").trim();
+      const isHttpLogo = /^https?:\/\//i.test(rawLogo) && !/ltsk-cdn\.s3/i.test(rawLogo);
+      const logoHtml = isHttpLogo
+        ? `<div class="livetv-channel-logo"><img src="${this.escapeHtml(rawLogo)}" alt="${this.escapeHtml(ch.name)}" loading="lazy" decoding="async" data-initials="${this.escapeHtml(initials)}" onerror="var p=this.parentElement;if(p){p.className='livetv-channel-logo livetv-channel-logo--badge';p.textContent=this.dataset.initials||'TV';}" /></div>`
+        : `<div class="livetv-channel-logo livetv-channel-logo--badge">${this.escapeHtml(initials)}</div>`;
 
-      const subText = ch.isCustom ? "⚡ Custom M3U" : (ch.genre || ch.category);
+      const sourceLabel = ch.isCustom
+        ? "Custom M3U"
+        : (ch.source === "watched-livetv" ? "24/7 Live" : (ch.badge ? ch.badge.split("•")[0].trim() : "Live TV"));
+      const subText = ch.genre || ch.category || "Live";
 
       return `
-        <div class="livetv-channel-card ${isSelected ? 'selected' : ''}" data-id="${ch.id}">
+        <div class="livetv-channel-card ${isSelected ? 'selected' : ''}" data-id="${this.escapeHtml(ch.id)}">
           ${logoHtml}
           <div class="livetv-channel-details">
-            <div class="livetv-channel-name">${ch.name} <span class="livetv-res-tag">(${ch.resolution || "1080p"})</span></div>
-            <div class="livetv-channel-sub">Tata Play • ${subText}</div>
+            <div class="livetv-channel-name">${this.escapeHtml(ch.name)} <span class="livetv-res-tag">(${this.escapeHtml(ch.resolution || "1080p")})</span></div>
+            <div class="livetv-channel-sub">${this.escapeHtml(sourceLabel)} • ${this.escapeHtml(subText)}</div>
           </div>
-          ${ch.isCustom ? `<button class="livetv-del-btn" data-id="${ch.id}" title="Delete channel">&times;</button>` : ''}
+          ${ch.isCustom ? `<button class="livetv-del-btn" data-id="${this.escapeHtml(ch.id)}" title="Delete channel">&times;</button>` : ''}
           <div class="livetv-channel-live-dot"></div>
         </div>
       `;
@@ -1818,7 +1582,7 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
     if (header) header.style.display = "flex";
     if (title) title.textContent = channel.name;
     if (cat) {
-      const srcTag = channel.source === "watched-livetv" ? "Watched.cx 24/7 Live" : "Tata Play Live";
+      const srcTag = channel.source === "watched-livetv" ? "24/7 Live" : (channel.badge || "Live TV");
       cat.textContent = srcTag + " • " + (channel.genre || channel.category);
     }
     if (emptyState) emptyState.style.display = "none";
@@ -1827,7 +1591,7 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
     this.streamVideo(channel.streamUrl, video, loader, channel, embed);
   }
 
-  streamVideo(url, videoEl, loaderEl, channel = null, embedEl = null, fallbackStep = 0) {
+  streamVideo(url, videoEl, loaderEl, channel = null, embedEl = null, fallbackStep = 0, usedHlsProxy = false) {
     if (!videoEl && !embedEl) return;
     if (!embedEl && typeof document !== "undefined") {
       embedEl = document.getElementById("livetvEmbedFrame");
@@ -1852,7 +1616,8 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
       if (loaderEl) loaderEl.style.display = "none";
     };
 
-    const isDirectMedia = Boolean(url && (url.includes(".m3u8") || url.includes(".mpd") || url.includes(".mp4")));
+    const pfx = (typeof window !== "undefined" && window.API_PREFIX) || "";
+    const isDirectMedia = Boolean(url && (url.includes(".m3u8") || url.includes(".mpd") || url.includes(".mp4") || url.includes("/api/hls")));
     const shouldUseEmbed = Boolean(embedEl && url && ((channel && channel.isEmbed) || !isDirectMedia));
 
     // 0. Clean Ad-Free Proxy Iframe Mode (tim-streams 24/7 channels — zero sandbox, zero popups)
@@ -1870,7 +1635,6 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
         if (aSel) aSel.style.display = "none";
       }
 
-      const pfx = (typeof window !== "undefined" && window.API_PREFIX) || "";
       const proxySrc = url.startsWith("/") ? url : `${pfx}/stream/sports?url=${encodeURIComponent(url)}`;
       if (embedEl.removeAttribute) embedEl.removeAttribute("sandbox");
       embedEl.style.display = "block";
@@ -1878,7 +1642,7 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
       embedEl.onerror = () => {
         const nextUrl = fallbackStep === 0 ? channel?.backupUrl : (fallbackStep === 1 ? channel?.backupUrl2 : null);
         if (nextUrl && nextUrl !== url) {
-          this.streamVideo(nextUrl, videoEl, loaderEl, channel, embedEl, fallbackStep + 1);
+          this.streamVideo(nextUrl, videoEl, loaderEl, channel, embedEl, fallbackStep + 1, false);
         } else {
           hideLoader();
         }
@@ -1929,7 +1693,26 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
       }
     };
 
-    // Multi-step verified fallback stream selector (zero dead CloudFront links)
+    const isAlreadyProxied = Boolean(url && url.includes("/api/hls?url="));
+    const needsHlsProxy = (u) => {
+      if (!u || u.includes("/api/hls?url=")) return false;
+      return (
+        u.startsWith("http://") ||
+        u.includes("segment.yuppcdn.net") ||
+        u.includes("86fdc85a.wurl.com") ||
+        u.includes("488f4ce4.wurl.com") ||
+        u.includes("d3arbp6l7f096k.cloudfront.net")
+      );
+    };
+
+    let playbackUrl = url;
+    let currentlyProxied = usedHlsProxy || isAlreadyProxied;
+    if (playbackUrl && !playbackUrl.includes(".mpd") && needsHlsProxy(playbackUrl)) {
+      playbackUrl = `${pfx}/api/hls?url=${encodeURIComponent(playbackUrl)}`;
+      currentlyProxied = true;
+    }
+
+    // Multi-step verified fallback stream selector (zero dead CloudFront/pishow links)
     const fallbackStream = () => {
       let fallbackUrl = null;
       if (fallbackStep === 0 && channel && channel.backupUrl && channel.backupUrl !== url) {
@@ -1938,23 +1721,23 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
         fallbackUrl = channel.backupUrl2;
       } else if (fallbackStep < 2) {
         if (channel && channel.category === "Sports") {
-          fallbackUrl = "https://real-vk.proxy.nellaiiptv.com/SDMEDIA/index.m3u8";
+          fallbackUrl = "https://mumbai-edge.smartplaytv.in/DDSportsHD/index.m3u8";
         } else if (channel && channel.category === "Tamil") {
-          fallbackUrl = "https://fta.ektv.in/live/697/master.m3u8";
+          fallbackUrl = "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8";
         } else {
-          fallbackUrl = "https://mumt04.tangotv.in/m18aqlK4GOLDMINEMOVIES/index.m3u8";
+          fallbackUrl = "https://mumt04.tangotv.in/m18aqlK4GOLDMINES/index.m3u8";
         }
       }
       if (fallbackUrl && url !== fallbackUrl) {
         console.log("[LiveTV] Switching to verified fallback stream:", fallbackUrl);
-        this.streamVideo(fallbackUrl, videoEl, loaderEl, channel, embedEl, fallbackStep + 1);
+        this.streamVideo(fallbackUrl, videoEl, loaderEl, channel, embedEl, fallbackStep + 1, false);
       } else {
         hideLoader();
       }
     };
 
     // 1. MPEG-DASH with ClearKey via Shaka Player
-    if (url && (url.includes(".mpd") || url.includes("/manifest.mpd")) && typeof window !== "undefined" && window.shaka) {
+    if (playbackUrl && (playbackUrl.includes(".mpd") || playbackUrl.includes("/manifest.mpd")) && typeof window !== "undefined" && window.shaka) {
       const player = new window.shaka.Player(videoEl);
       this.shakaPlayer = player;
 
@@ -1971,7 +1754,7 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
         }
       }
 
-      player.load(url).then(() => {
+      player.load(playbackUrl).then(() => {
         tryAutoplay();
       }).catch(err => {
         console.warn("[LiveTV] DASH stream error:", err);
@@ -1980,7 +1763,7 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
       return;
     }
 
-    // 2. HLS via Hls.js
+    // 2. HLS via Hls.js (with automatic /api/hls CORS proxy retry on network errors)
     if (window.Hls && window.Hls.isSupported()) {
       const hls = new window.Hls({
         enableWorker: true,
@@ -1998,7 +1781,7 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
         fragLoadingMaxRetry: 3
       });
       this.hlsInstance = hls;
-      hls.loadSource(url);
+      hls.loadSource(playbackUrl);
       hls.attachMedia(videoEl);
 
       hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
@@ -2023,7 +1806,7 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
 
           if (audioSelect && hls.audioTracks && hls.audioTracks.length > 1) {
             audioSelect.style.display = "block";
-            audioSelect.innerHTML = hls.audioTracks.map((trk, idx) => 
+            audioSelect.innerHTML = hls.audioTracks.map((trk, idx) =>
               `<option value="${idx}" ${hls.audioTrack === idx ? 'selected' : ''}>${trk.name || trk.lang || "Audio " + (idx + 1)}</option>`
             ).join("");
             audioSelect.onchange = (e) => {
@@ -2039,6 +1822,12 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
         if (data.fatal) {
           switch (data.type) {
             case window.Hls.ErrorTypes.NETWORK_ERROR:
+              if (!currentlyProxied && playbackUrl && /^https?:\/\//i.test(playbackUrl) && !playbackUrl.includes("/api/hls")) {
+                const proxiedUrl = `${pfx}/api/hls?url=${encodeURIComponent(playbackUrl)}`;
+                console.log("[LiveTV] Retrying stream via CORS /api/hls proxy:", proxiedUrl);
+                this.streamVideo(proxiedUrl, videoEl, loaderEl, channel, embedEl, fallbackStep, true);
+                return;
+              }
               fallbackStream();
               break;
             case window.Hls.ErrorTypes.MEDIA_ERROR:
@@ -2053,15 +1842,20 @@ https://cdn.pishow.tv/ott/live/1241/master.m3u8`;
         }
       });
     } else if (videoEl.canPlayType("application/vnd.apple.mpegurl")) {
-      videoEl.src = url;
+      videoEl.src = playbackUrl;
       videoEl.addEventListener("loadedmetadata", () => {
         tryAutoplay();
       });
       videoEl.addEventListener("error", () => {
+        if (!currentlyProxied && playbackUrl && /^https?:\/\//i.test(playbackUrl) && !playbackUrl.includes("/api/hls")) {
+          const proxiedUrl = `${pfx}/api/hls?url=${encodeURIComponent(playbackUrl)}`;
+          this.streamVideo(proxiedUrl, videoEl, loaderEl, channel, embedEl, fallbackStep, true);
+          return;
+        }
         fallbackStream();
       });
     } else {
-      videoEl.src = url;
+      videoEl.src = playbackUrl;
       tryAutoplay();
     }
   }

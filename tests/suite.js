@@ -205,8 +205,8 @@ assert(hotd && hotd.tmdbId === 94997, "House of the Dragon (TMDB 94997) exists i
 
 const livetvModule = fs.readFileSync(path.join(__dirname, "../js/livetv.js"), "utf8");
 assert(livetvModule.includes("ftv-paris-hd") && livetvModule.includes("Fashion TV"), "Fashion TV (FTV) present in Live TV");
-assert(livetvModule.includes("ktv-tamil-movies") && livetvModule.includes("KTV HD"), "KTV Tamil Movies 24/7 present in Live TV");
-assert(livetvModule.includes("star-sports-1-hd") && livetvModule.includes("sony-sports-ten-1-hd"), "Star Sports 1 HD and Sony LIV present in Live TV");
+assert(livetvModule.includes("sun-neo-hd") && livetvModule.includes("Sun Neo HD"), "Sun Neo HD present in Live TV");
+assert(livetvModule.includes("dd-sports-hd") && livetvModule.includes("star-vijay-hd"), "DD Sports HD and Star Vijay HD present in Live TV");
 
 const appModule = fs.readFileSync(path.join(__dirname, "../js/app.js"), "utf8");
 assert(!appModule.includes("(!m.year || m.year <= 2024)"), "Hero billboard is no longer restricted to 2024");
@@ -834,6 +834,86 @@ assert(curApi.includes("/stream/netmirror/embed") && curFunc.includes("/stream/n
   }
 
   assert(curApi === curFunc, "api/index.js and functions/movieshub_api/index.js are byte-for-byte identical");
+
+  // 33. Testing Cinelite Cast Modal, Hero Cast Chips, /api/hls CORS Proxy & Verified Live TV Logos/Streams
+  console.log("\n33. Testing Cinelite Cast Modal, Hero Cast Chips, /api/hls Proxy & Live TV Logos/Streams...");
+  assert(
+    lumenCssText.includes(".hero-cast-chip .cast-avatar-fallback") &&
+    lumenCssText.includes("aspect-ratio: 1 / 1") &&
+    lumenCssText.includes(".modal-nav-tabs") &&
+    lumenCssText.includes(".modal-similar-section"),
+    "css/styles.css enforces circular 1:1 hero cast chips, Cinelite modal tabs, and similar section"
+  );
+  assert(
+    curAppText.includes("modal-nav-tabs") &&
+    curAppText.includes("modal-cast-prev") &&
+    curAppText.includes("modal-cast-next") &&
+    curAppText.includes("modal-similar-section"),
+    "app.js implements Cinelite About/Cast/More like this modal tabs and horizontal cast scroll arrows"
+  );
+  assert(
+    lumenCssText.includes(".livetv-channel-logo.livetv-channel-logo--badge"),
+    "css/styles.css defines monogram badge styles for Live TV channels"
+  );
+
+  assert(
+    curApi.includes("function isSafeHlsUrl") &&
+    curApi.includes("pathname === '/api/hls'") &&
+    curApi.includes("TIM_CHANNEL_LOGO_RULES") &&
+    curApi.includes("function resolveTimChannelLogo"),
+    "api/index.js implements /api/hls CORS proxy, SSRF guard, and TimStreams logo resolution"
+  );
+
+  let hlsBlockedStatus = 0;
+  await testHandler({ url: "/api/hls?url=http://127.0.0.1/secret.m3u8", headers: { host: "localhost" } }, {
+    setHeader() {},
+    writeHead(s) { hlsBlockedStatus = s; },
+    end() {}
+  });
+  assert(hlsBlockedStatus === 400, "/api/hls blocks loopback/private SSRF targets with HTTP 400");
+
+  let hlsMissingStatus = 0;
+  await testHandler({ url: "/api/hls", headers: { host: "localhost" } }, {
+    setHeader() {},
+    writeHead(s) { hlsMissingStatus = s; },
+    end() {}
+  });
+  assert(hlsMissingStatus === 400, "/api/hls validates missing url parameter with HTTP 400");
+
+  const forbiddenLiveTvUrls = [
+    "https://ltsk-cdn.s3",
+    "cdn.pishow.tv",
+    "nellaiiptv.com",
+    "r2.amml.in",
+    "zeetamil1.smil",
+    "ntv1.akamaized.net",
+    "smil:starmaa1.smil",
+    "7f3Wv6f7QEKfQna22jHqLQ",
+    "d2px1d6ssc60fw",
+    "d2o8pibksxtln6"
+  ];
+  assert(liveTvInstance.channels.length >= 40, `Live TV ships ${liveTvInstance.channels.length} verified baseline channels`);
+  let badBaseChannels = 0;
+  for (const ch of liveTvInstance.channels) {
+    const combined = `${ch.streamUrl || ""} ${ch.backupUrl || ""} ${ch.logo || ""}`;
+    if (!ch.streamUrl || !ch.logo || !/^https:\/\//i.test(ch.logo) || forbiddenLiveTvUrls.some(b => combined.includes(b))) {
+      badBaseChannels++;
+    }
+  }
+  assert(badBaseChannels === 0, `All baseline Live TV channels use verified streams and HTTPS logos (bad: ${badBaseChannels})`);
+  for (const badToken of ["https://ltsk-cdn.s3", "real-vk.proxy.nellaiiptv.com", "zeetamil1.smil", "ntv1.akamaized.net", "smil:starmaa1.smil", "7f3Wv6f7QEKfQna22jHqLQ"]) {
+    assert(!curApi.includes(badToken) && !curFunc.includes(badToken), `Backend Live TV catalog excludes broken URL token ${badToken}`);
+  }
+  assert(liveTvInstance.getChannelInitials("Sun Neo HD") === "SN", "getChannelInitials computes SN for Sun Neo HD");
+  assert(liveTvInstance.getChannelInitials("Polimer TV HD") === "PO", "getChannelInitials computes PO for Polimer TV HD");
+  assert(liveTvInstance.getChannelInitials("Star Vijay HD") === "SV", "getChannelInitials computes SV for Star Vijay HD");
+  assert(liveTvInstance.getChannelInitials("BBC") === "BB", "getChannelInitials computes BB for BBC");
+  assert(
+    updatedLiveTvText.includes("livetv-channel-logo--badge") &&
+    !updatedLiveTvText.includes("parentElement.innerHTML='⚡'") &&
+    updatedLiveTvText.includes("/api/hls?url="),
+    "livetv.js uses monogram badge fallback and /api/hls CORS proxy routing"
+  );
 
   console.log(`\n========================================`);
   console.log(`TOTAL TESTS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);

@@ -223,6 +223,19 @@ function isSafeImageUrl(rawUrl) {
   }
 }
 
+function isSafeHlsUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (!host || host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '::1' || host === '169.254.169.254' || host.endsWith('.local') || host.endsWith('.internal')) return false;
+    if (/^10\.|^127\.|^172\.(1[6-9]|2[0-9]|3[0-1])\.|^192\.168\.|^fc|^fd/i.test(host)) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 const LANG_NAME_MAP = {
   ta: 'Tamil', en: 'English', hi: 'Hindi', te: 'Telugu', ml: 'Malayalam',
   kn: 'Kannada', ko: 'Korean', ja: 'Japanese'
@@ -3600,6 +3613,69 @@ module.exports = async (req, res) => {
     return res.end(JSON.stringify(data || { status: 'ok', total: 0, channels: [] }));
   }
 
+  // 2c-2b. CORS & HTTPS-safe HLS Playlist / Segment Proxy for IPTV Streams
+  if (pathname === '/api/hls') {
+    const targetUrl = u.searchParams.get('url');
+    if (!targetUrl || !isSafeHlsUrl(targetUrl)) {
+      res.writeHead(400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      return res.end(JSON.stringify({ error: 'Invalid or blocked stream URL' }));
+    }
+    try {
+      const targetOrigin = new URL(targetUrl).origin;
+      const { buffer, headers, statusCode, finalUrl } = await fetchBuffer(targetUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          'Accept': '*/*',
+          'Referer': targetOrigin + '/'
+        },
+        timeout: 9000
+      });
+      if (!buffer || statusCode >= 400) {
+        res.writeHead(statusCode || 502, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' });
+        return res.end(`Upstream returned ${statusCode || 502}`);
+      }
+      const baseUrl = finalUrl || targetUrl;
+      const ctype = String((headers && headers['content-type']) || '').toLowerCase();
+      const headText = buffer.slice(0, 64).toString('utf8').trimStart();
+      const isPlaylist = ctype.includes('mpegurl') || /\.m3u8?(\?|$)/i.test(baseUrl) || headText.startsWith('#EXTM3U');
+      if (isPlaylist) {
+        const rawText = buffer.toString('utf8');
+        const wrapHls = (rawRef) => {
+          try {
+            const abs = new URL(rawRef.trim(), baseUrl).toString();
+            if (!isSafeHlsUrl(abs)) return rawRef;
+            return `${apiPrefix}/api/hls?url=${encodeURIComponent(abs)}`;
+          } catch (e) {
+            return rawRef;
+          }
+        };
+        const rewritten = rawText.split(/\r?\n/).map(line => {
+          const trimmed = line.trim();
+          if (!trimmed) return line;
+          if (trimmed.startsWith('#')) {
+            return line.replace(/URI="([^"]+)"/gi, (_, uriVal) => `URI="${wrapHls(uriVal)}"`);
+          }
+          return wrapHls(trimmed);
+        }).join('\n');
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.apple.mpegurl; charset=utf-8',
+          'Cache-Control': 'no-store, no-cache',
+          'Access-Control-Allow-Origin': '*'
+        });
+        return res.end(rewritten);
+      }
+      res.writeHead(200, {
+        'Content-Type': (headers && headers['content-type']) || 'video/mp2t',
+        'Cache-Control': 'public, max-age=30',
+        'Access-Control-Allow-Origin': '*'
+      });
+      return res.end(buffer);
+    } catch (err) {
+      res.writeHead(502, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' });
+      return res.end('HLS proxy error: ' + (err.message || 'upstream unavailable'));
+    }
+  }
+
   // 2c-3. Segregated TV Shows & Anime Discovery API (TMDB + Watched.cx Style)
   if (pathname === '/api/shows') {
     const type = (u.searchParams.get('type') || 'shows').toLowerCase();
@@ -4698,46 +4774,124 @@ if (typeof setInterval !== 'undefined') {
   if (syncTimer && syncTimer.unref) syncTimer.unref();
 }
 
+const LIVETV_CACHE_VERSION = 2;
 let cachedLiveTvData = null;
 let lastLiveTvSyncTime = 0;
 try {
   if (fs.existsSync("/tmp/livetv_cache.json")) {
-    cachedLiveTvData = JSON.parse(fs.readFileSync("/tmp/livetv_cache.json", "utf8"));
-    if (cachedLiveTvData && cachedLiveTvData.syncedAtMs) {
-      lastLiveTvSyncTime = cachedLiveTvData.syncedAtMs;
+    const parsedLiveTv = JSON.parse(fs.readFileSync("/tmp/livetv_cache.json", "utf8"));
+    if (parsedLiveTv && parsedLiveTv.version === LIVETV_CACHE_VERSION) {
+      cachedLiveTvData = parsedLiveTv;
+      if (parsedLiveTv.syncedAtMs) lastLiveTvSyncTime = parsedLiveTv.syncedAtMs;
     }
   }
 } catch (e) {}
 
 const VERIFIED_BASE_LIVETV_CHANNELS = [
-  { id: "sun-tv-hd", name: "Sun TV HD", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "1080p", badge: "Tamil Live HD", logo: "☀️", streamUrl: "https://fta.ektv.in/live/697/master.m3u8", backupUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8" },
-  { id: "star-vijay-hd", name: "Star Vijay HD", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "1080p", badge: "Tamil Live HD", logo: "⭐", streamUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8", backupUrl: "https://mumt07.tangotv.in/zHjX9OFlTHANTHIONE/index.m3u8" },
-  { id: "colors-tamil-hd", name: "Colors Tamil HD", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "1080p", badge: "Tamil Live HD", logo: "🎨", streamUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:colorstamilhd11.smil/playlist.m3u8", backupUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8" },
-  { id: "zee-tamil-hd", name: "Zee Tamil HD", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "1080p", badge: "Tamil Live HD", logo: "📺", streamUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:zeetamil1.smil/playlist.m3u8", backupUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8" },
-  { id: "ktv-tamil-movies", name: "KTV HD - Tamil Movies 24/7", category: "Tamil", genre: "Movies", language: "Tamil", resolution: "1080p", badge: "Tamil Movies HD", logo: "🎬", streamUrl: "https://fta.ektv.in/live/697/master.m3u8", backupUrl: "https://mumt04.tangotv.in/m18aqlK4GOLDMINEMOVIES/index.m3u8" },
-  { id: "polimer-tv", name: "Polimer TV HD", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "1080p", badge: "Tamil Live HD", logo: "🎭", streamUrl: "https://cdn.pishow.tv/ott/live/1241/master.m3u8", backupUrl: "https://fta.ektv.in/live/697/master.m3u8" },
-  { id: "thanthi-one", name: "Thanthi One Movies", category: "Tamil", genre: "Movies", language: "Tamil", resolution: "1080p", badge: "Tamil Movies HD", logo: "🎞️", streamUrl: "https://mumt07.tangotv.in/zHjX9OFlTHANTHIONE/index.m3u8" },
-  { id: "thanthi-tv", name: "Thanthi TV HD", category: "Tamil", genre: "News", language: "Tamil", resolution: "1080p", badge: "Tamil News HD", logo: "📰", streamUrl: "https://streams.tangotv.in/THANTHITV/ORIGIN/index.m3u8" },
-  { id: "sathiyam-tv", name: "Sathiyam TV 24x7", category: "Tamil", genre: "News", language: "Tamil", resolution: "1080p", badge: "Tamil News", logo: "🗞️", streamUrl: "https://mumt04.tangotv.in/m18aqlK4SATHIYAMTV/index.m3u8" },
-  { id: "malaimurasu-news", name: "Malaimurasu Seithigal", category: "Tamil", genre: "News", language: "Tamil", resolution: "1080p", badge: "Tamil News", logo: "📻", streamUrl: "https://streams.tangotv.in/MALAIMURASUSEITHIGAL/ORIGIN/index.m3u8" },
-  { id: "star-sports-tamil", name: "Star Sports 1 Tamil HD", category: "Sports", genre: "Sports", language: "Tamil", resolution: "1080p", badge: "Live Cricket HD", logo: "🏏", streamUrl: "https://real-vk.proxy.nellaiiptv.com/SDMEDIA/index.m3u8", backupUrl: "https://cdn.pishow.tv/ott/live/1161/master.m3u8" },
-  { id: "dd-sports-hd", name: "DD Sports HD", category: "Sports", genre: "Sports", language: "Hindi", resolution: "1080p", badge: "India Sports HD", logo: "🏆", streamUrl: "https://cdn.pishow.tv/ott/live/1161/master.m3u8", backupUrl: "https://mumt07.tangotv.in/zHjX9OFlDDSPORTS/index.m3u8" },
-  { id: "sony-ten-3-hd", name: "Sony Ten 3 HD", category: "Sports", genre: "Sports", language: "Hindi", resolution: "1080p", badge: "Sports Network HD", logo: "⚽", streamUrl: "https://r2.amml.in/sony-ten-3-hd/live.m3u8", backupUrl: "https://cdn.pishow.tv/ott/live/1161/master.m3u8" },
-  { id: "star-maa-hd", name: "Star Maa HD", category: "Telugu", genre: "Entertainment", language: "Telugu", resolution: "1080p", badge: "Telugu Live HD", logo: "🌟", streamUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starmaa1.smil/playlist.m3u8" },
-  { id: "star-maa-movies", name: "Star Maa Movies HD", category: "Telugu", genre: "Movies", language: "Telugu", resolution: "1080p", badge: "Telugu Movies HD", logo: "🎥", streamUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:maamovies.smil/playlist.m3u8" },
-  { id: "goldmines-movies", name: "Goldmines Blockbusters HD", category: "Hindi", genre: "Movies", language: "Hindi", resolution: "1080p", badge: "Hindi Movies 24/7", logo: "🍿", streamUrl: "https://mumt04.tangotv.in/m18aqlK4GOLDMINEMOVIES/index.m3u8" },
-  { id: "goldmines-bollywood", name: "Goldmines Bollywood HD", category: "Hindi", genre: "Movies", language: "Hindi", resolution: "1080p", badge: "Bollywood 24/7", logo: "🎞️", streamUrl: "https://mumt04.tangotv.in/m18aqlK4GOLDMINESBOLLYWOOD/index.m3u8" },
-  { id: "ndtv-24x7", name: "NDTV 24x7 HD", category: "News", genre: "News", language: "English", resolution: "1080p", badge: "India News HD", logo: "📡", streamUrl: "https://ndtv24x7elemarchana.akamaized.net/hls/live/2003678/ndtv24x7/master.m3u8" },
-  { id: "euronews-hd", name: "Euronews English HD", category: "News", genre: "News", language: "English", resolution: "1080p", badge: "Global News HD", logo: "🌐", streamUrl: "https://cdn-euronews.akamaized.net/live/eds/euronews-en/25002/index.m3u8" },
-  { id: "bloomberg-tv", name: "Bloomberg TV US HD", category: "News", genre: "News", language: "English", resolution: "1080p", badge: "Finance News HD", logo: "📈", streamUrl: "https://bloomberg.com/media-manifest/streams/us.m3u8" },
-  { id: "9x-jalwa-music", name: "9X Jalwa Music HD", category: "Music", genre: "Music", language: "Hindi", resolution: "1080p", badge: "Bollywood Music", logo: "🎶", streamUrl: "https://wiselp.wiseplayout.com/9X_Jalwa/master.m3u8" },
-  { id: "nasa-tv-hd", name: "NASA TV UHD", category: "Knowledge", genre: "Knowledge", language: "English", resolution: "1080p", badge: "Science & Space", logo: "🚀", streamUrl: "https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8" },
-  { id: "twentyfour-news", name: "24 News Malayalam HD", category: "Malayalam", genre: "News", language: "Malayalam", resolution: "1080p", badge: "Malayalam News HD", logo: "🌴", streamUrl: "https://mumt07.tangotv.in/zHjX9OFlTWENTYFOURNEWS/index.m3u8" }
+  // Tamil Entertainment & Movies (All Segment + Logo Verified)
+  { id: "sun-neo-hd", name: "Sun Neo HD", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "1080p", badge: "Sun Network • 1080p HD", logo: "https://sund-images.sunnxt.com/194389/300x300_SunNeoHD_194389_6a797730-94d9-4f0e-96bb-10013d126b95.png", streamUrl: "https://d1iwj24qiokrul.cloudfront.net/live/media/Sun_Neo_HD/hls_fta/Sun_Neo_HD.m3u8", backupUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8" },
+  { id: "star-vijay-hd", name: "Star Vijay HD", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "1080p", badge: "Tamil Live HD", logo: "https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/698/1782289770698-h.jpg", streamUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8", backupUrl: "https://mumt07.tangotv.in/zHjX9OFlTHANTHIONE/index.m3u8" },
+  { id: "colors-tamil-hd", name: "Colors Tamil HD", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "1080p", badge: "Tamil Live HD", logo: "https://dtil.tmsimg.com/assets/s158241_ld_h15_aa.png?lock=720x540", streamUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:colorstamilhd11.smil/playlist.m3u8", backupUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starvijayuk.smil/playlist.m3u8" },
+  { id: "polimer-tv", name: "Polimer TV HD", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "1080p", badge: "Tamil Live HD", logo: "https://dtil.tmsimg.com/assets/s143665_ld_h15_aa.png?lock=720x540", streamUrl: "https://mumt04.tangotv.in/m18aqlK4POLIMERTV/index.m3u8", backupUrl: "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/PolimerTV.m3u8" },
+  { id: "thanthi-one", name: "Thanthi One Movies", category: "Tamil", genre: "Movies", language: "Tamil", resolution: "1080p", badge: "Tamil Movies HD", logo: "https://dtil.tmsimg.com/assets/s158791_ld_h15_aa.png?lock=720x540", streamUrl: "https://mumt07.tangotv.in/zHjX9OFlTHANTHIONE/index.m3u8", backupUrl: "https://yuppmedtaorire.akamaized.net/v1/master/a0d007312bfd99c47f76b77ae26b1ccdaae76cb1/murasu_nim_https/050522/murasu/playlist.m3u8" },
+  { id: "kalaignar-murasu", name: "Kalaignar Murasu Movies", category: "Tamil", genre: "Movies", language: "Tamil", resolution: "1080p", badge: "Tamil Movies", logo: "https://dtil.tmsimg.com/assets/s143561_ld_h15_aa.png?lock=720x540", streamUrl: "https://yuppmedtaorire.akamaized.net/v1/master/a0d007312bfd99c47f76b77ae26b1ccdaae76cb1/murasu_nim_https/050522/murasu/playlist.m3u8", backupUrl: "https://mumt07.tangotv.in/zHjX9OFlTHANTHIONE/index.m3u8" },
+  { id: "kalaignar-tv", name: "Kalaignar TV", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "720p", badge: "Tamil Live", logo: "https://dtil.tmsimg.com/assets/s143249_ld_h15_aa.png?lock=720x540", streamUrl: "https://segment.yuppcdn.net/240122/kalaignartv/playlist.m3u8", backupUrl: "https://mumt04.tangotv.in/m18aqlK4POLIMERTV/index.m3u8" },
+  { id: "sirippoli-tv", name: "Sirippoli TV Comedy", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "720p", badge: "Tamil Comedy", logo: "https://dtil.tmsimg.com/assets/s143791_ld_h9_aa.png?lock=720x540", streamUrl: "https://segment.yuppcdn.net/240122/siripoli/playlist.m3u8", backupUrl: "https://yuppmedtaorire.akamaized.net/v1/master/a0d007312bfd99c47f76b77ae26b1ccdaae76cb1/murasu_nim_https/050522/murasu/playlist.m3u8" },
+  { id: "puthuyugam-tv", name: "Puthuyugam TV", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "720p", badge: "Tamil Live", logo: "https://dtil.tmsimg.com/assets/s143683_ld_h15_aa.png?lock=720x540", streamUrl: "https://mumt04.tangotv.in/m18aqlK4PUTHUYUGAMTV/index.m3u8", backupUrl: "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/PuthuyugamTV.m3u8" },
+  { id: "raj-tv", name: "Raj TV", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "1080p", badge: "Tamil Live HD", logo: "https://dtil.tmsimg.com/assets/s143708_ld_h15_aa.png?lock=720x540", streamUrl: "https://livestream.rajtv.tv/hlslive/Admin/px08241087/live/RAJTV/master_1.m3u8", backupUrl: "https://mumt04.tangotv.in/m18aqlK4POLIMERTV/index.m3u8" },
+  { id: "vendhar-tv", name: "Vendhar TV", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "720p", badge: "Tamil Live", logo: "https://i.imgur.com/okesED3.png", streamUrl: "https://fta.ektv.in/live/223/master.m3u8", backupUrl: "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/VendharTV.m3u8" },
+  { id: "vasanth-tv", name: "Vasanth TV", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "720p", badge: "Tamil Live", logo: "https://dtil.tmsimg.com/assets/s144061_ld_h15_aa.png?lock=720x540", streamUrl: "https://fta.ektv.in/live/228/master.m3u8", backupUrl: "https://fta.ektv.in/live/679/master.m3u8" },
+  { id: "makkal-tv", name: "Makkal TV", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "720p", badge: "Tamil Live", logo: "https://dtil.tmsimg.com/assets/s143296_ld_h15_aa.png?lock=720x540", streamUrl: "https://5k8q87azdy4v-hls-live.wmncdn.net/MAKKAL/271ddf829afeece44d8732757fba1a66.sdp/playlist.m3u8", backupUrl: "https://fta.ektv.in/live/679/master.m3u8" },
+  { id: "dd-tamil-hd", name: "DD Tamil HD (Podhigai)", category: "Tamil", genre: "Entertainment", language: "Tamil", resolution: "1080p", badge: "National Tamil", logo: "https://dtil.tmsimg.com/assets/s142797_ld_h15_aa.png?lock=720x540", streamUrl: "https://fta.ektv.in/live/679/master.m3u8", backupUrl: "https://d2lk5u59tns74c.cloudfront.net/out/v1/abf46b14847e45499f4a47f3a9afe93d/index.m3u8" },
+
+  // Tamil News
+  { id: "news18-tamil-nadu", name: "News18 Tamil Nadu", category: "Tamil", genre: "News", language: "Tamil", resolution: "1080p", badge: "Tamil News HD", logo: "https://dtil.tmsimg.com/assets/s143619_ld_h15_aa.png?lock=720x540", streamUrl: "https://n18syndication.akamaized.net/bpk-tv/News18_Tamil_Nadu_NW18_MOB/output01/master.m3u8", backupUrl: "https://streams.tangotv.in/THANTHITV/ORIGIN/index.m3u8" },
+  { id: "thanthi-tv", name: "Thanthi TV HD", category: "Tamil", genre: "News", language: "Tamil", resolution: "1080p", badge: "Tamil News HD", logo: "https://dtil.tmsimg.com/assets/s144000_ld_h15_aa.png?lock=720x540", streamUrl: "https://streams.tangotv.in/THANTHITV/ORIGIN/index.m3u8", backupUrl: "https://mumt03.tangotv.in/Dsly5z3HTHANTHITV/index.m3u8" },
+  { id: "puthiya-thalaimurai", name: "Puthiya Thalaimurai", category: "Tamil", genre: "News", language: "Tamil", resolution: "1080p", badge: "Tamil News HD", logo: "https://d229kpbsb5jevy.cloudfront.net/yupptvnew/content/common/channel/logos/yattyv.png", streamUrl: "https://mumt07.tangotv.in/zHjX9OFlPUTHIYATHALAIMURAI/index.m3u8", backupUrl: "https://streams.tangotv.in/PUTHIYATHALAIMURAI/ORIGIN/index.m3u8" },
+  { id: "polimer-news", name: "Polimer News", category: "Tamil", genre: "News", language: "Tamil", resolution: "1080p", badge: "Tamil News 24x7", logo: "https://dtil.tmsimg.com/assets/s143664_ld_h9_aa.png?lock=720x540", streamUrl: "https://mumt05.tangotv.in/87NeALx2POLIMERNEWS/index.m3u8", backupUrl: "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/PolimerNews.m3u8" },
+  { id: "news7-tamil", name: "News 7 Tamil", category: "Tamil", genre: "News", language: "Tamil", resolution: "1080p", badge: "Tamil News HD", logo: "https://i.imgur.com/UjlbR4o.png", streamUrl: "https://mumt07.tangotv.in/zHjX9OFlNEWS7TAMIL/index.m3u8", backupUrl: "https://streams.tangotv.in/NEWS7TAMIL/ORIGIN/index.m3u8" },
+  { id: "news-tamil-24x7", name: "News Tamil 24x7 HD", category: "Tamil", genre: "News", language: "Tamil", resolution: "1080p", badge: "Tamil News 24x7", logo: "https://dtil.tmsimg.com/assets/s143623_ld_h15_aa.png?lock=720x540", streamUrl: "https://streams.tangotv.in/NEWSTAMIL24X7/ORIGIN/index.m3u8", backupUrl: "https://stream.ottlive.co.in/newstamil/index.m3u8" },
+  { id: "sathiyam-tv", name: "Sathiyam TV 24x7", category: "Tamil", genre: "News", language: "Tamil", resolution: "1080p", badge: "Tamil News", logo: "https://dtil.tmsimg.com/assets/s143765_ld_h15_aa.png?lock=720x540", streamUrl: "https://mumt07.tangotv.in/zHjX9OFlSATHIYAMTV/index.m3u8", backupUrl: "https://streams.tangotv.in/THANTHITV/ORIGIN/index.m3u8" },
+  { id: "malaimurasu-news", name: "Malaimurasu Seithigal", category: "Tamil", genre: "News", language: "Tamil", resolution: "1080p", badge: "Tamil News", logo: "https://dtil.tmsimg.com/assets/s143297_ld_h15_aa.png?lock=720x540", streamUrl: "https://fta.ektv.in/live/690/master.m3u8", backupUrl: "https://amg17783-amg17783c1-amgplt0173.playout.now3.amagi.tv/playlist/amg17783-amg17783c1-amgplt0173/playlist.m3u8" },
+  { id: "kalaignar-seithigal", name: "Kalaignar Seithigal", category: "Tamil", genre: "News", language: "Tamil", resolution: "720p", badge: "Tamil News", logo: "https://dtil.tmsimg.com/assets/s143769_ld_h15_aa.png?lock=720x540", streamUrl: "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/in/YuppTV/KalaignarSeithigal.m3u8", backupUrl: "https://streams.tangotv.in/THANTHITV/ORIGIN/index.m3u8" },
+
+  // Tamil Music & Kids
+  { id: "7s-music", name: "7S Music Tamil HD", category: "Music", genre: "Music", language: "Tamil", resolution: "720p", badge: "Tamil Hits", logo: "https://i.imgur.com/zDiIhdN.png", streamUrl: "https://fta.ektv.in/live/771/master.m3u8", backupUrl: "https://mumt07.tangotv.in/zHjX9OFlPEPPERS/index.m3u8" },
+  { id: "peppers-tv", name: "Peppers TV Tamil Music", category: "Music", genre: "Music", language: "Tamil", resolution: "720p", badge: "Tamil Music", logo: "https://i.imgur.com/5PyJj2n.png", streamUrl: "https://mumt07.tangotv.in/zHjX9OFlPEPPERS/index.m3u8", backupUrl: "https://fta.ektv.in/live/771/master.m3u8" },
+  { id: "raj-musix-tamil", name: "Raj Musix Tamil", category: "Music", genre: "Music", language: "Tamil", resolution: "1080p", badge: "Tamil Songs HD", logo: "https://dtil.tmsimg.com/assets/s143707_ld_h15_aa.png?lock=720x540", streamUrl: "https://livestream.rajtv.tv/hlslive/Admin/px08241087/live/Raj_Musix/master_1.m3u8", backupUrl: "https://fta.ektv.in/live/771/master.m3u8" },
+  { id: "isai-aruvi", name: "Isai Aruvi Tamil", category: "Music", genre: "Music", language: "Tamil", resolution: "720p", badge: "Tamil Hits", logo: "https://dtil.tmsimg.com/assets/s143212_ld_h15_aa.png?lock=720x540", streamUrl: "https://segment.yuppcdn.net/140622/isaiaruvi/playlist.m3u8", backupUrl: "https://fta.ektv.in/live/771/master.m3u8" },
+  { id: "wow-kidz-tamil", name: "WOW Kidz Tamil", category: "Kids", genre: "Kids", language: "Tamil", resolution: "720p", badge: "Tamil Cartoons", logo: "https://d229kpbsb5jevy.cloudfront.net/yupptvnew/content/common/channel/logos/mjvezt.png", streamUrl: "https://yuppparoriglin.akamaized.net/181224/smil:wowkidztam.smil/playlist.m3u8?hdnts=st=1735898689~exp=1835898688~acl=*~hmac=f5fe24724fe05481e3841f9eb5ab8efdee0a3dd83645ae9dcf45703f525bab7b", backupUrl: "https://cc-szrmqvu8zkg16.akamaized.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-szrmqvu8zkg16/greengold/stream/grngld/playlist.m3u8" },
+  { id: "green-gold-tv", name: "Green Gold Kids", category: "Kids", genre: "Kids", language: "Multi", resolution: "1080p", badge: "Chhota Bheem & Kids", logo: "https://i.ibb.co/TDPsPVkT/Greengoldtv.png", streamUrl: "https://cc-szrmqvu8zkg16.akamaized.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-szrmqvu8zkg16/greengold/stream/grngld/playlist.m3u8", backupUrl: "https://cc-4bhi5osabejc9.akamaized.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-4bhi5osabejc9/junglebook.m3u8" },
+  { id: "jungle-book-tv", name: "The Jungle Book", category: "Kids", genre: "Kids", language: "English", resolution: "1080p", badge: "Kids Cartoons HD", logo: "https://pash.ink/storage/uploads/JungleBook_Logo.png", streamUrl: "https://cc-4bhi5osabejc9.akamaized.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-4bhi5osabejc9/junglebook.m3u8", backupUrl: "https://cc-szrmqvu8zkg16.akamaized.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-szrmqvu8zkg16/greengold/stream/grngld/playlist.m3u8" },
+
+  // Sports
+  { id: "dd-sports-hd", name: "DD Sports HD", category: "Sports", genre: "Sports", language: "Hindi", resolution: "1080p", badge: "India Sports HD", logo: "https://xstreamcp-assets-msp.streamready.in/assets/LIVETV/LIVECHANNEL/LIVETV_LIVETVCHANNEL_DD_SPORTS_HD/images/LOGO_HD/LOGO_HD_image.png", streamUrl: "https://mumbai-edge.smartplaytv.in/DDSportsHD/index.m3u8", backupUrl: "https://fta.ektv.in/live/280/master.m3u8" },
+  { id: "redbull-tv", name: "Red Bull TV Live HD", category: "Sports", genre: "Sports", language: "English", resolution: "1080p", badge: "Global Action Sports", logo: "https://i.postimg.cc/8c78JM28/image.png", streamUrl: "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8", backupUrl: "https://skynewsau-live-premium.akamaized.net/hls/live/2105307/foxsportsnews/live_1080p.m3u8" },
+  { id: "fox-sports-news", name: "Fox Sports News HD", category: "Sports", genre: "Sports", language: "English", resolution: "1080p", badge: "Live Sports Desk", logo: "https://i.imgur.com/FhMQrJk.png", streamUrl: "https://skynewsau-live-premium.akamaized.net/hls/live/2105307/foxsportsnews/live_1080p.m3u8", backupUrl: "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8" },
+
+  // Telugu
+  { id: "star-maa-movies", name: "Star Maa Movies HD", category: "Telugu", genre: "Movies", language: "Telugu", resolution: "1080p", badge: "Telugu Movies HD", logo: "https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/2722/1782288522722-h.jpg", streamUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:maamovies.smil/playlist.m3u8", backupUrl: "https://d1qkhu31k9gfli.cloudfront.net/v1/a801314f85894ba289029d23aae579a7/airt16KSW.m3u8" },
+  { id: "etv-telugu-hd", name: "ETV Telugu HD", category: "Telugu", genre: "Entertainment", language: "Telugu", resolution: "1080p", badge: "Telugu Live HD", logo: "https://dtil.tmsimg.com/assets/GNLZZGG002EF2L0.png?lock=720x540", streamUrl: "https://d1qkhu31k9gfli.cloudfront.net/v1/a801314f85894ba289029d23aae579a7/airt16KSW.m3u8", backupUrl: "https://cc-wie8j8y69d2uy.akamaized.net/WWBI/Amagi/ETV_Comedy_IN/playlist.m3u8" },
+  { id: "etv-comedy", name: "ETV Comedy HD", category: "Telugu", genre: "Entertainment", language: "Telugu", resolution: "1080p", badge: "Telugu Comedy", logo: "https://jiotvimages.cdn.jio.com/dare_images/images/ETV_Comedy.png", streamUrl: "https://cc-wie8j8y69d2uy.akamaized.net/WWBI/Amagi/ETV_Comedy_IN/playlist.m3u8", backupUrl: "https://d1qkhu31k9gfli.cloudfront.net/v1/a801314f85894ba289029d23aae579a7/airt16KSW.m3u8" },
+
+  // Hindi & Movies & Music
+  { id: "colors-hd", name: "Colors HD", category: "Hindi", genre: "Entertainment", language: "Hindi", resolution: "1080p", badge: "Hindi Live HD", logo: "https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/108/1782291760108-h.jpg", streamUrl: "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/sg/YuppTV/ColorsAPAC.m3u8", backupUrl: "https://mumt04.tangotv.in/m18aqlK4GOLDMINES/index.m3u8" },
+  { id: "colors-cineplex-hd", name: "Colors Cineplex HD", category: "Movies", genre: "Movies", language: "Hindi", resolution: "1080p", badge: "Hindi Movies HD", logo: "https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/3042/1782291173042-h.jpg", streamUrl: "https://raw.githubusercontent.com/amazeyourself/adaptive-streams/refs/heads/main/streams/gb/YuppTV/ColorsCineplexUK.m3u8", backupUrl: "https://mumt04.tangotv.in/m18aqlK4GOLDMINEMOVIES/index.m3u8" },
+  { id: "goldmines-movies", name: "Goldmines Blockbusters HD", category: "Movies", genre: "Movies", language: "Hindi", resolution: "1080p", badge: "Hindi Movies 24/7", logo: "https://dtil.tmsimg.com/assets/s143087_ld_h15_aa.png?lock=720x540", streamUrl: "https://mumt04.tangotv.in/m18aqlK4GOLDMINES/index.m3u8", backupUrl: "https://mumt04.tangotv.in/m18aqlK4GOLDMINEMOVIES/index.m3u8" },
+  { id: "goldmines-bollywood", name: "Goldmines Bollywood HD", category: "Hindi", genre: "Movies", language: "Hindi", resolution: "1080p", badge: "Bollywood 24/7", logo: "https://i.imgur.com/6mNQ9mM.png", streamUrl: "https://mumt03.tangotv.in/Dsly5z3HGOLDMINESBOLLYWOOD/index.m3u8", backupUrl: "https://fta.ektv.in/live/584/master.m3u8" },
+  { id: "goldmines-action", name: "Goldmines Action HD", category: "Movies", genre: "Movies", language: "Hindi", resolution: "1080p", badge: "Action Cinema 24/7", logo: "https://yt3.googleusercontent.com/_X6U6bMLF-pTu5wBMFwsSI6aubGrXk2B0kUKdGiLIMqFLyDIne4Ot4ro76BS1S8fX3pWcCwS=s900-c-k-c0x00ffffff-no-rj", streamUrl: "https://fta.ektv.in/live/584/master.m3u8", backupUrl: "https://mumt04.tangotv.in/m18aqlK4GOLDMINES/index.m3u8" },
+  { id: "zee-south-flix", name: "Zee South Flix", category: "Movies", genre: "Movies", language: "Hindi", resolution: "1080p", badge: "South Dubbed Hits", logo: "https://d3bd0tgyk368z1.cloudfront.net/zeelg/LG%20logo%20artwork/400x200/zsouthflix.png", streamUrl: "https://amg00862-amg00862c9-amgplt0173.playout.now3.amagi.tv/playlist/amg00862-amg00862c9-amgplt0173/playlist.m3u8", backupUrl: "https://mumt04.tangotv.in/m18aqlK4GOLDMINES/index.m3u8" },
+  { id: "9x-jalwa-music", name: "9X Jalwa Music HD", category: "Music", genre: "Music", language: "Hindi", resolution: "1080p", badge: "Bollywood Music", logo: "https://dtil.tmsimg.com/assets/s158134_ld_h15_aa.png?lock=720x540", streamUrl: "https://wiselp.wiseplayout.com/9X_Jalwa/master.m3u8", backupUrl: "https://fta.ektv.in/live/771/master.m3u8" },
+
+  // Malayalam
+  { id: "sun-surya-hd", name: "Sun Surya TV HD", category: "Malayalam", genre: "Entertainment", language: "Malayalam", resolution: "1080p", badge: "Sun Network HD", logo: "https://jiotvimages.cdn.jio.com/dare_images/images/Surya_HD.png", streamUrl: "https://d3dt6rg724ecr3.cloudfront.net/SuryaTv/SuryaTV-HDR10-IN-index.m3u8", backupUrl: "https://fta.ektv.in/live/697/master.m3u8" },
+  { id: "asianet-me", name: "Asianet Middle East HD", category: "Malayalam", genre: "Entertainment", language: "Malayalam", resolution: "1080p", badge: "Malayalam Live HD", logo: "https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/7408/1782289617408-h.jpg", streamUrl: "https://fta.ektv.in/live/697/master.m3u8", backupUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:asianetmovies.smil/chunklist_b1928000.m3u8" },
+  { id: "asianet-movies", name: "Asianet Movies HD", category: "Malayalam", genre: "Movies", language: "Malayalam", resolution: "1080p", badge: "Malayalam Movies HD", logo: "https://img10.hotstar.com/image/upload/f_auto/sources/r1/cms/prod/7227/1782288617227-h.jpg", streamUrl: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:asianetmovies.smil/chunklist_b1928000.m3u8", backupUrl: "https://fta.ektv.in/live/697/master.m3u8" },
+  { id: "twentyfour-news", name: "24 News Malayalam HD", category: "Malayalam", genre: "News", language: "Malayalam", resolution: "1080p", badge: "Malayalam News HD", logo: "https://i.imgur.com/xraizkS.png", streamUrl: "https://mumt07.tangotv.in/zHjX9OFlTWENTYFOURNEWS/index.m3u8", backupUrl: "https://fta.ektv.in/live/697/master.m3u8" },
+
+  // News, Knowledge & Lifestyle
+  { id: "ndtv-24x7", name: "NDTV 24x7 HD", category: "News", genre: "News", language: "English", resolution: "1080p", badge: "India News HD", logo: "https://dtil.tmsimg.com/assets/s154895_ld_h15_aa.png?lock=720x540", streamUrl: "https://ndtv24x7elemarchana.akamaized.net/hls/live/2003678/ndtv24x7/master.m3u8", backupUrl: "https://cdn-euronews.akamaized.net/live/eds/euronews-en/25002/index.m3u8" },
+  { id: "euronews-hd", name: "Euronews English HD", category: "News", genre: "News", language: "English", resolution: "1080p", badge: "Global News HD", logo: "https://dtil.tmsimg.com/assets/s143038_ld_h15_aa.png?lock=720x540", streamUrl: "https://cdn-euronews.akamaized.net/live/eds/euronews-en/25002/index.m3u8", backupUrl: "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8" },
+  { id: "dw-english", name: "DW English HD", category: "News", genre: "News", language: "English", resolution: "1080p", badge: "World News HD", logo: "https://i.imgur.com/MNKkgfa.png", streamUrl: "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8", backupUrl: "https://cdn-euronews.akamaized.net/live/eds/euronews-en/25002/index.m3u8" },
+  { id: "ftv-paris-hd", name: "Fashion TV Paris HD", category: "Entertainment", genre: "Fashion", language: "English", resolution: "1080p", badge: "FTV Official HD", logo: "https://jiotvimages.cdn.jio.com/dare_images/images/FTV_HD.png", streamUrl: "https://edge-fast3.evrideo.tv/bfdbb576-83f7-11f0-9f89-0200170e3e04_1000028043_HLS/manifest.m3u8", backupUrl: "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8" }
 ];
+
+const TIM_CHANNEL_LOGO_RULES = [
+  [/sony\s*sports.*2/i, "https://dtil.tmsimg.com/assets/s157592_ld_h15_aa.png?lock=720x540"],
+  [/sony\s*sports.*3/i, "https://dtil.tmsimg.com/assets/GNLZZGG0025TCMR.png?lock=720x540"],
+  [/sony\s*sports.*4/i, "https://dtil.tmsimg.com/assets/GNLZZGG0025T4PV.png?lock=720x540"],
+  [/sony\s*sports.*5/i, "https://dtil.tmsimg.com/assets/s157593_ld_h15_aa.png?lock=720x540"],
+  [/sony\s*sports/i, "https://dtil.tmsimg.com/assets/s157591_ld_h15_aa.png?lock=720x540"],
+  [/sky\s*sports\s*cricket/i, "https://d2n0069hmnqmmx.cloudfront.net/epgdata/1.0/newchanlogos/512/512/skychb1302.png"],
+  [/sky\s*sports\s*main/i, "https://d2n0069hmnqmmx.cloudfront.net/epgdata/1.0/newchanlogos/512/512/skychb1301.png"],
+  [/sky\s*sports\s*news/i, "https://d2n0069hmnqmmx.cloudfront.net/epgdata/1.0/newchanlogos/512/512/skychb1314.png"],
+  [/sky\s*sports\s*(football|premier)/i, "https://d2n0069hmnqmmx.cloudfront.net/epgdata/1.0/newchanlogos/512/512/skychb3838.png"],
+  [/sky\s*sports/i, "https://d2n0069hmnqmmx.cloudfront.net/epgdata/1.0/newchanlogos/512/512/skychb1301.png"],
+  [/willow/i, "https://cricket.willow.tv/_nuxt/img/willow_blue_logo.362ed8e.png"],
+  [/tnt\s*sports\s*1/i, "https://github.com/tv-logo/tv-logos/blob/main/countries/united-kingdom/tnt-sports-1-uk.png?raw=true"],
+  [/tnt\s*sports\s*2/i, "https://github.com/tv-logo/tv-logos/blob/main/countries/united-kingdom/tnt-sports-2-uk.png?raw=true"],
+  [/tnt\s*sports\s*3/i, "https://github.com/tv-logo/tv-logos/blob/main/countries/united-kingdom/tnt-sports-3-uk.png?raw=true"],
+  [/tnt\s*sports\s*4/i, "https://github.com/tv-logo/tv-logos/blob/main/countries/united-kingdom/tnt-sports-4-uk.png?raw=true"],
+  [/tnt\s*sports/i, "https://github.com/tv-logo/tv-logos/blob/main/countries/united-kingdom/tnt-sports-1-uk.png?raw=true"],
+  [/espn/i, "https://imgx.fubo.tv/station_logos/espn-hd_c.png"],
+  [/bbc\s*news/i, "https://dtil.tmsimg.com/assets/s158142_ld_h15_aa.png?lock=720x540"]
+];
+
+function resolveTimChannelLogo(ch, fallbackEmoji) {
+  const name = String(ch?.name || "");
+  for (const [rx, logoUrl] of TIM_CHANNEL_LOGO_RULES) {
+    if (rx.test(name)) return logoUrl;
+  }
+  const rawImg = String(ch?.image || ch?.logo || "").replace(/&amp;/g, "&").trim();
+  if (/^https:\/\//i.test(rawImg) && !/ltsk-cdn\.s3/i.test(rawImg)) {
+    return rawImg;
+  }
+  return fallbackEmoji;
+}
 
 async function syncLiveTvCatalog(force = false) {
   const now = Date.now();
-  if (!force && cachedLiveTvData && Array.isArray(cachedLiveTvData.channels) && cachedLiveTvData.channels.length > 0 && (now - lastLiveTvSyncTime < TWO_HOURS_MS)) {
+  if (!force && cachedLiveTvData && cachedLiveTvData.version === LIVETV_CACHE_VERSION && Array.isArray(cachedLiveTvData.channels) && cachedLiveTvData.channels.length > 0 && (now - lastLiveTvSyncTime < TWO_HOURS_MS)) {
     return cachedLiveTvData;
   }
 
@@ -4775,7 +4929,7 @@ async function syncLiveTvCatalog(force = false) {
         language: "English",
         resolution: "1080p",
         badge: `24/7 Live • ${gInfo.category}`,
-        logo: gInfo.logo,
+        logo: resolveTimChannelLogo(ch, gInfo.logo),
         streamUrl: stream1,
         backupUrl: ch.streams[1]?.url || stream1,
         backupUrl2: ch.streams[2]?.url || "",
@@ -4789,6 +4943,7 @@ async function syncLiveTvCatalog(force = false) {
 
   cachedLiveTvData = {
     status: "ok",
+    version: LIVETV_CACHE_VERSION,
     syncedAtMs: now,
     lastUpdated: new Date(now).toISOString(),
     nextSyncAt: new Date(now + TWO_HOURS_MS).toISOString(),
