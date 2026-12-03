@@ -9,7 +9,7 @@ const path = require('path');
 const { URL, URLSearchParams } = require('url');
 
 const NETMIRROR_SECRET = process.env.NETMIRROR_SECRET || 'net###@@sss';
-const TMDB_KEYS = process.env.TMDB_KEYS
+const TMDB_KEYS = process.env.TMDB_KEYS 
   ? process.env.TMDB_KEYS.split(',').map(k => k.trim()).filter(Boolean)
   : ['c8dea14dc917687ac631a52620e4f7ad', '3cb41ecea3bf606c56552db3d17adefd'];
 
@@ -208,15 +208,6 @@ async function resolveServerRedirects(force = false) {
     fs.writeFileSync(RESOLVED_SERVERS_TMP, JSON.stringify(serverRegistryState));
   } catch (e) {}
   return serverRegistryState;
-}
-
-function getServersSnapshot() {
-  return {
-    status: 'ok',
-    lastCheckedAt: serverRegistryState.lastCheckedAt || Date.now(),
-    nextCheckAt: (serverRegistryState.lastCheckedAt || Date.now()) + SERVER_REDIRECT_TTL_MS,
-    servers: dedupeServerList(serverRegistryState.servers || [])
-  };
 }
 
 function isSafeImageUrl(rawUrl) {
@@ -455,8 +446,17 @@ function dedupeCatalogArray(list) {
   const out = [];
   const keyToIdx = new Map();
   const normKeyTitle = (t) => String(t || '').toLowerCase().replace(/\[.*?\]|\(.*?\)/g, '').replace(/[^a-z0-9]/g, '');
+  const isValidTmdbNum = (item) => {
+    if (!item || !item.tmdbId || Number(item.tmdbId) <= 0) return false;
+    if (item.moviesdaFileId && String(item.tmdbId) === String(item.moviesdaFileId)) return false;
+    if (item.netmirrorId && String(item.tmdbId) === String(item.netmirrorId)) return false;
+    const idStr = String(item.id || '');
+    if (idStr.startsWith('mz-') && String(item.tmdbId) === idStr.slice(3)) return false;
+    return true;
+  };
   const scoreRichness = (item) => {
     let sc = 0;
+    if (isValidTmdbNum(item)) sc += 6;
     if (item.imdbId) sc += 5;
     if (item.imdbRating) sc += 4;
     if (item.moviesdaFileId) sc += 6;
@@ -469,10 +469,10 @@ function dedupeCatalogArray(list) {
     if (!raw || !raw.title) continue;
     const item = categorizeMovie({ ...raw });
     const keys = [];
-    if (item.tmdbId) keys.push(`tmdb:${item.tmdbId}:${item.mediaType || 'movie'}`);
+    if (isValidTmdbNum(item)) keys.push(`tmdb:${item.tmdbId}:${item.mediaType || 'movie'}`);
     if (item.imdbId) keys.push(`imdb:${item.imdbId}`);
     const tNorm = normKeyTitle(item.title);
-    if (tNorm) keys.push(`t:${tNorm}:${item.year || ''}`);
+    if (tNorm) keys.push(`t:${tNorm}:${item.year || ''}:${item.mediaType || 'movie'}`);
     let matchedIdx = -1;
     for (const k of keys) {
       if (keyToIdx.has(k)) {
@@ -487,7 +487,7 @@ function dedupeCatalogArray(list) {
     } else {
       const prev = out[matchedIdx];
       const merged = scoreRichness(item) > scoreRichness(prev) ? { ...prev, ...item } : { ...item, ...prev };
-      merged.tmdbId = prev.tmdbId || item.tmdbId;
+      merged.tmdbId = isValidTmdbNum(prev) ? prev.tmdbId : (isValidTmdbNum(item) ? item.tmdbId : (prev.tmdbId || item.tmdbId || null));
       merged.imdbId = prev.imdbId || item.imdbId;
       merged.imdbRating = item.imdbRating || prev.imdbRating;
       merged.moviesdaFileId = item.moviesdaFileId || prev.moviesdaFileId;
@@ -506,6 +506,15 @@ function dedupeCatalogArray(list) {
     }
   }
   return out;
+}
+
+function getServersSnapshot() {
+  return {
+    status: 'ok',
+    lastCheckedAt: serverRegistryState.lastCheckedAt || Date.now(),
+    nextCheckAt: (serverRegistryState.lastCheckedAt || Date.now()) + SERVER_REDIRECT_TTL_MS,
+    servers: dedupeServerList(serverRegistryState.servers || [])
+  };
 }
 
 async function resolveImdbMeta(tmdbId, mediaType = 'movie', title = '', year = '') {
@@ -635,8 +644,8 @@ function normalizeMovie(item) {
     10759: 'Action', 10765: 'Sci-Fi', 9648: 'Mystery', 14: 'Fantasy', 36: 'History'
   };
   const genres = (item.genre_ids || []).slice(0, 3).map(gid => genreMap[gid] || 'Cinema');
-  const matchPct = (typeof vote === 'number')
-    ? `${Math.min(99, Math.max(70, Math.floor(vote * 10 + 10)))}%`
+  const matchPct = (typeof vote === 'number') 
+    ? `${Math.min(99, Math.max(70, Math.floor(vote * 10 + 10)))}%` 
     : '98%';
 
   return categorizeMovie({
@@ -690,8 +699,8 @@ const KNOWN_TMDB_MAP = {
 
   // Legendary Tamil & Indian Blockbusters
   "anniyan": 19978,
-  "ghajini": 19975,
-  "ghajini tamil": 19975,
+  "ghajini": 69636,
+  "ghajini tamil": 69636,
   "ghajini hindi": 14070,
   "sivaji": 24049,
   "sivaji: the boss": 24049,
@@ -704,11 +713,11 @@ const KNOWN_TMDB_MAP = {
   "thuppakki": 143010,
   "enthiran": 148284,
   "robot": 148284,
-  "2.0": 345915,
-  "kabali": 354859,
-  "kaala": 457837,
-  "petta": 554230,
-  "darbar": 592834,
+  "2.0": 373449,
+  "kabali": 366080,
+  "kaala": 459008,
+  "petta": 534993,
+  "darbar": 594139,
   "baahubali": 256040,
   "baahubali: the beginning": 256040,
   "baahubali the beginning": 256040,
@@ -726,43 +735,43 @@ const KNOWN_TMDB_MAP = {
   "pushpa": 690957,
   "pushpa: the rise": 690957,
   "pushpa the rise": 690957,
-  "pushpa 2": 1011985,
-  "pushpa 2: the rule": 1011985,
-  "pushpa 2 the rule": 1011985,
+  "pushpa 2": 857598,
+  "pushpa 2: the rule": 857598,
+  "pushpa 2 the rule": 857598,
   "varisu": 835017,
-  "beast": 849509,
+  "beast": 800383,
   "vettaiyan": 1093966,
   "raayan": 1136418,
   "demonte colony 2": 979250,
-  "lubber pandhu": 1182047,
-  "meiyazhagan": 1171178,
+  "lubber pandhu": 1097000,
+  "meiyazhagan": 1136423,
   "madha gaja raja": 280951,
-  "soorarai pottru": 653594,
-  "jai bhim": 870932,
-  "asuran": 598442,
-  "kaithi": 630566,
-  "doctor": 671039,
-  "don": 791977,
-  "ayalaan": 533514,
-  "captain miller": 1000676,
-  "vaathi": 915822,
-  "siruthai": 60938,
-  "ayan": 19973,
-  "paiyaa": 38686,
-  "ko": 62837,
-  "aaranya kaandam": 64303,
-  "super deluxe": 570775,
-  "pariyerum perumal": 538858,
-  "karnan": 672647,
-  "viduthalai": 859348,
-  "viduthalai part 1": 859348,
-  "jigarthanda doublex": 1058694,
-  "chithha": 1171541,
-  "irugapatru": 1182333,
-  "por thozhil": 1124578,
-  "good night": 1121965,
-  "dada": 1073866,
-  "love today": 1039690,
+  "soorarai pottru": 595228,
+  "jai bhim": 855400,
+  "asuran": 576928,
+  "kaithi": 587030,
+  "doctor": 673692,
+  "don": 895033,
+  "ayalaan": 755388,
+  "captain miller": 962074,
+  "vaathi": 918864,
+  "siruthai": 63448,
+  "ayan": 20049,
+  "paiyaa": 39523,
+  "ko": 63654,
+  "aaranya kaandam": 119123,
+  "super deluxe": 432011,
+  "pariyerum perumal": 462718,
+  "karnan": 680652,
+  "viduthalai": 786345,
+  "viduthalai part 1": 786345,
+  "jigarthanda doublex": 1007074,
+  "chithha": 1115253,
+  "irugapatru": 1074673,
+  "por thozhil": 1115239,
+  "good night": 1090969,
+  "dada": 965979,
+  "love today": 1032627,
   "om: operation mole": 1384528,
   "o.m: operation mole": 1384528,
   "om operation mole": 1384528,
@@ -770,8 +779,8 @@ const KNOWN_TMDB_MAP = {
   "meesaya murukku": 424336,
   "meesaya murukku 2": 1538457,
   "immortal": 1505305,
-  "cold call": 126743,
-  "anakapalli": 123090,
+  "cold call": 1773328,
+  "anakapalli": 1690876,
   "baththa": 1515692,
   "the dark heaven": 1618200,
   "dorothy": 1578079,
@@ -815,56 +824,160 @@ const KNOWN_TMDB_MAP = {
   "the boys": 76479
 };
 
+function normalizeLookupTitleKey(title) {
+  return String(title || "")
+    .toLowerCase()
+    .replace(/\[.*?\]|\(.*?\)/g, " ")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const KNOWN_TMDB_NORM_MAP = (() => {
+  const m = {};
+  for (const [k, v] of Object.entries(KNOWN_TMDB_MAP)) {
+    const nk = normalizeLookupTitleKey(k);
+    if (nk) m[nk] = v;
+  }
+  return m;
+})();
+
 function findKnownTmdbId(title) {
   if (!title) return null;
-  const norm = String(title).toLowerCase().replace(/\[.*?\]|\(.*?\)/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
-  if (KNOWN_TMDB_MAP[norm]) return KNOWN_TMDB_MAP[norm];
-  
-  const padded = " " + norm + " ";
-  const sortedKeys = Object.keys(KNOWN_TMDB_MAP).sort((a, b) => b.length - a.length);
-  for (const k of sortedKeys) {
-    if (k.length < 3) continue;
-    const paddedKey = " " + k.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim() + " ";
-    if (padded.includes(paddedKey)) {
-      return KNOWN_TMDB_MAP[k];
+  const rawStr = String(title).toLowerCase();
+  const bracketMatches = [...rawStr.matchAll(/\[(.*?)\]|\((.*?)\)/g)]
+    .map(m => (m[1] || m[2] || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim())
+    .filter(Boolean);
+  const norm = normalizeLookupTitleKey(rawStr);
+  if (!norm) return null;
+
+  for (const b of bracketMatches) {
+    if (/^(tamil|hindi|telugu|malayalam|kannada|english)$/.test(b)) {
+      const langKey = `${norm} ${b}`;
+      if (KNOWN_TMDB_NORM_MAP[langKey]) return KNOWN_TMDB_NORM_MAP[langKey];
     }
   }
+  if (KNOWN_TMDB_NORM_MAP[norm]) return KNOWN_TMDB_NORM_MAP[norm];
+
+  const stripped = norm
+    .replace(/\b(19\d{2}|20[0-2]\d|tamil|hindi|telugu|malayalam|kannada|english|dubbed|multi|audio|movie|movies|full|original|orginal|hd|uhd|4k|1080p|720p|480p|360p|hq|predvd|pre|dvd|hdts|hdrip|web|dl|webrip|bluray|brrip|cam|tc|v2|v3|proper|uncut|extended|esub|hc|print)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (stripped && KNOWN_TMDB_NORM_MAP[stripped]) return KNOWN_TMDB_NORM_MAP[stripped];
+
   return null;
 }
 
 const NETMIRROR_TO_TMDB_CACHE = new Map();
 
-async function resolveTmdbForNetmirrorItem(rawTitle, relYear) {
-  const clean = String(rawTitle || "").replace(/\[.*?\]|\(.*?\)/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+function cleanSearchTitleForTmdb(rawTitle) {
+  return String(rawTitle || "")
+    .replace(/\[.*?\]|\(.*?\)/g, " ")
+    .replace(/\b(s\d{1,2}\s*e\d{1,2}|s\d{1,2}|season\s*\d+|episode\s*\d+)\b/gi, " ")
+    .replace(/\b(1080p|720p|480p|360p|4k|uhd|hd|hq|predvd|hdts|hdrip|webrip|web-dl|bluray|brrip|dubbed|original|tamil|hindi|telugu|malayalam|kannada|english|full\s*movie)\b/gi, " ")
+    .replace(/[^a-zA-Z0-9\s:'&-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function scoreTmdbSearchCandidate(candidate, queryTitle, relYear = null, expectedMediaType = null, expectedLangCode = null) {
+  if (!candidate || !candidate.id || candidate.media_type === 'person') return -999;
+  const candTitle = candidate.title || candidate.name || "";
+  const candOrig = candidate.original_title || candidate.original_name || "";
+  const qNorm = normalizeLookupTitleKey(queryTitle);
+  const cNorm = normalizeLookupTitleKey(candTitle);
+  const oNorm = normalizeLookupTitleKey(candOrig);
+  if (!qNorm || (!cNorm && !oNorm)) return -999;
+
+  let score = 0;
+  if (cNorm === qNorm || oNorm === qNorm) {
+    score += 120;
+  } else if (cNorm.startsWith(qNorm) || qNorm.startsWith(cNorm)) {
+    score += 65;
+  } else {
+    const qTokens = qNorm.split(" ").filter(Boolean);
+    const cTokens = new Set((cNorm || oNorm).split(" ").filter(Boolean));
+    const overlap = qTokens.filter(t => cTokens.has(t)).length;
+    const ratio = qTokens.length ? overlap / Math.max(qTokens.length, cTokens.size || 1) : 0;
+    if (overlap === 0 || ratio < 0.4) return -500;
+    score += Math.round(ratio * 70);
+  }
+
+  const candYear = parseInt(((candidate.release_date || candidate.first_air_date || "") + "").slice(0, 4), 10) || 0;
+  const yr = parseInt(relYear, 10) || 0;
+  if (yr > 1920 && yr < 2030 && candYear > 1920) {
+    const diff = Math.abs(yr - candYear);
+    if (diff === 0) score += 50;
+    else if (diff === 1) score += 25;
+    else if (diff > 3) score -= 55;
+  }
+
+  const candType = candidate.media_type || (candidate.first_air_date ? 'tv' : 'movie');
+  if (expectedMediaType && candType === expectedMediaType) score += 20;
+  if (expectedLangCode && candidate.original_language === expectedLangCode) score += 18;
+  if (candidate.poster_path) score += 10;
+  score += Math.min(18, Math.log10((candidate.vote_count || 0) + 1) * 6);
+  return score;
+}
+
+async function resolveTmdbForNetmirrorItem(rawTitle, relYear, expectedMediaType = null, expectedLang = null) {
+  const isTvHint = expectedMediaType === 'tv' || /\b(s\d{1,2}|season\s*\d+|series|episode)\b/i.test(String(rawTitle || ""));
+  const clean = cleanSearchTitleForTmdb(rawTitle);
   if (!clean) return null;
-  
-  const known = findKnownTmdbId(clean);
+
+  const known = !isTvHint ? findKnownTmdbId(rawTitle) : null;
   if (known) return String(known);
 
   const yr = parseInt(relYear, 10);
-  const cacheKey = clean.toLowerCase() + "_" + (yr || "");
+  const langLower = String(expectedLang || "").toLowerCase();
+  const langMap = { tamil: "ta", hindi: "hi", telugu: "te", malayalam: "ml", kannada: "kn", english: "en", korean: "ko", japanese: "ja" };
+  const langCode = langMap[langLower] || null;
+  const cacheKey = `${clean.toLowerCase()}_${yr || ""}_${isTvHint ? "tv" : "mv"}_${langCode || ""}`;
   if (NETMIRROR_TO_TMDB_CACHE.has(cacheKey)) {
     return NETMIRROR_TO_TMDB_CACHE.get(cacheKey);
   }
 
   try {
+    const candidates = [];
+    const primaryEp = isTvHint ? "/search/tv" : "/search/movie";
     const params = { query: clean, include_adult: "false" };
     if (yr && yr > 1920 && yr < 2030) {
-      params.primary_release_year = yr;
+      if (isTvHint) params.first_air_date_year = yr;
+      else params.primary_release_year = yr;
     }
-    let data = await fetchTmdbApi("/search/movie", params);
-    if ((!data || !data.results || data.results.length === 0) && params.primary_release_year) {
+    let data = await fetchTmdbApi(primaryEp, params);
+    if (data && Array.isArray(data.results)) {
+      candidates.push(...data.results.map(r => ({ ...r, media_type: isTvHint ? 'tv' : 'movie' })));
+    }
+    if (candidates.length === 0 && (params.primary_release_year || params.first_air_date_year)) {
       delete params.primary_release_year;
-      data = await fetchTmdbApi("/search/movie", params);
+      delete params.first_air_date_year;
+      data = await fetchTmdbApi(primaryEp, params);
+      if (data && Array.isArray(data.results)) {
+        candidates.push(...data.results.map(r => ({ ...r, media_type: isTvHint ? 'tv' : 'movie' })));
+      }
     }
-    if (!data || !data.results || data.results.length === 0) {
+    if (candidates.length === 0) {
       data = await fetchTmdbApi("/search/multi", { query: clean, include_adult: "false" });
+      if (data && Array.isArray(data.results)) {
+        candidates.push(...data.results.filter(r => r && r.media_type !== 'person'));
+      }
     }
-    if (data && data.results && data.results.length > 0) {
-      const match = data.results[0];
-      const tmId = String(match.id);
-      NETMIRROR_TO_TMDB_CACHE.set(cacheKey, tmId);
-      return tmId;
+    if (candidates.length > 0) {
+      let best = null;
+      let bestScore = 40; // Minimum confidence threshold to prevent binding random movies
+      for (const cand of candidates) {
+        const sc = scoreTmdbSearchCandidate(cand, clean, yr || null, isTvHint ? 'tv' : expectedMediaType, langCode);
+        if (sc > bestScore) {
+          bestScore = sc;
+          best = cand;
+        }
+      }
+      if (best && best.id) {
+        const tmId = String(best.id);
+        NETMIRROR_TO_TMDB_CACHE.set(cacheKey, tmId);
+        return tmId;
+      }
     }
   } catch (e) {
     // ignore
@@ -974,8 +1087,10 @@ async function syncDashboardCatalog(force = false) {
       syncImdbDailyReleases()
     ]);
 
+    // Resolve server domain redirects in parallel without blocking failure
     resolveServerRedirects(false).catch(() => null);
 
+    // Process Daily IMDb Releases into catalog & homepage pools
     const imdbDailyItems = (imdbDailyRes && imdbDailyRes.status === 'fulfilled' && Array.isArray(imdbDailyRes.value)) ? imdbDailyRes.value : [];
     for (const im of imdbDailyItems) {
       if (im.isAnime) {
@@ -1160,13 +1275,21 @@ async function syncDashboardCatalog(force = false) {
             try {
               const isSeries = /web-series|season/i.test(entry.href) || /season/i.test(entry.rawTitle);
               const tRes = await fetchTmdbApi(isSeries ? "/search/tv" : "/search/movie", { query: entry.cleanTitle, year: 2026 });
-              let hit = tRes && Array.isArray(tRes.results) && tRes.results[0];
-              if (!hit) {
+              let candList = (tRes && Array.isArray(tRes.results)) ? tRes.results.map(r => ({ ...r, media_type: isSeries ? "tv" : "movie" })) : [];
+              if (candList.length === 0) {
                 const tResAny = await fetchTmdbApi(isSeries ? "/search/tv" : "/search/movie", { query: entry.cleanTitle });
-                hit = tResAny && Array.isArray(tResAny.results) && tResAny.results.find(r => {
-                  const rYear = parseInt(((r.release_date || r.first_air_date || "") + "").slice(0, 4), 10) || 0;
-                  return rYear >= 2025 || rYear === 0;
-                });
+                if (tResAny && Array.isArray(tResAny.results)) {
+                  candList = tResAny.results.map(r => ({ ...r, media_type: isSeries ? "tv" : "movie" }));
+                }
+              }
+              let hit = null;
+              let bestSc = 45;
+              for (const r of candList) {
+                const sc = scoreTmdbSearchCandidate(r, entry.cleanTitle, 2026, isSeries ? "tv" : "movie", null);
+                if (sc > bestSc) {
+                  bestSc = sc;
+                  hit = r;
+                }
               }
               if (hit && (hit.poster_path || hit.backdrop_path)) {
                 tmdbMeta = normalizeMovie(hit, apiPrefix);
@@ -1175,9 +1298,10 @@ async function syncDashboardCatalog(force = false) {
 
             const knownPoster = KNOWN_VERIFIED_POSTERS[entry.cleanTitle.toLowerCase()];
             const mappedTId = Number(Object.keys(MOVIESDA_TMDB_MAP).find(k => MOVIESDA_TMDB_MAP[k] === resolvedFid));
-            const tId = (tmdbMeta && tmdbMeta.tmdbId) || (knownPoster && knownPoster.tmdbId) || mappedTId || Number(resolvedFid);
+            const knownTId = findKnownTmdbId(entry.cleanTitle);
+            const tId = (tmdbMeta && tmdbMeta.tmdbId) || (knownPoster && knownPoster.tmdbId) || (mappedTId > 0 ? mappedTId : null) || knownTId || null;
             const mItem = {
-              id: tmdbMeta ? tmdbMeta.id : `mz-${resolvedFid}`,
+              id: (tmdbMeta && tmdbMeta.id) || (tId ? `tmdb-${tId}` : `mz-${resolvedFid}`),
               tmdbId: tId,
               title: entry.cleanTitle,
               language: "Tamil",
@@ -1200,7 +1324,7 @@ async function syncDashboardCatalog(force = false) {
               moviesdaSourceUrl: entry.fullUrl,
               updatedAt: now
             };
-            liveResolvedByTmdb.set(Number(tId), liveInfo);
+            if (tId) liveResolvedByTmdb.set(Number(tId), liveInfo);
             orderedResolved[idx + bIdx] = mItem;
             addMovie(mItem, updated.tamil_2026);
             addMovie(mItem, updated.languages.tamil);
@@ -1262,8 +1386,18 @@ async function syncDashboardCatalog(force = false) {
     if (cachedDashboard && Array.isArray(cachedDashboard.all)) {
       cachedDashboard.all.forEach(m => {
         const mNorm = (m.title || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        const liveMatch = (m.tmdbId && liveResolvedByTmdb.get(Number(m.tmdbId))) || liveResolvedByTitle.get(mNorm);
         const cloned = { ...m };
+        // Sanitize away leaked Moviesda upload IDs stored in tmdbId
+        const isFakeUploadTmdb = Boolean(
+          (cloned.moviesdaFileId && cloned.tmdbId && String(cloned.tmdbId) === String(cloned.moviesdaFileId)) ||
+          (String(cloned.id || "").startsWith("mz-") && cloned.tmdbId && String(cloned.tmdbId) === String(cloned.id).slice(3))
+        );
+        if (isFakeUploadTmdb) {
+          const idMatch = String(cloned.id || "").match(/^tmdb-(\d+)$/);
+          const mappedTId = cloned.moviesdaFileId ? Number(Object.keys(MOVIESDA_TMDB_MAP).find(k => MOVIESDA_TMDB_MAP[k] === String(cloned.moviesdaFileId))) : 0;
+          cloned.tmdbId = (idMatch && Number(idMatch[1]) > 0) ? Number(idMatch[1]) : (mappedTId > 0 ? mappedTId : findKnownTmdbId(cloned.title));
+        }
+        const liveMatch = (cloned.tmdbId && liveResolvedByTmdb.get(Number(cloned.tmdbId))) || liveResolvedByTitle.get(mNorm);
         if (liveMatch) {
           cloned.moviesdaFileId = liveMatch.fileId;
           cloned.qualities = liveMatch.qualities;
@@ -1272,11 +1406,12 @@ async function syncDashboardCatalog(force = false) {
           cloned.moviesdaSourceUrl = liveMatch.sourceUrl;
           cloned.updatedAt = now;
         }
-        if (!seenIds.has(cloned.tmdbId)) {
-          seenIds.add(cloned.tmdbId);
+        const dedupeKey = cloned.tmdbId ? `tmdb:${cloned.tmdbId}:${cloned.mediaType || "movie"}` : (cloned.id || mNorm);
+        if (!seenIds.has(dedupeKey)) {
+          seenIds.add(dedupeKey);
           updated.all.push(cloned);
         } else if (liveMatch) {
-          const idx = updated.all.findIndex(x => x.tmdbId === cloned.tmdbId);
+          const idx = updated.all.findIndex(x => (x.tmdbId && cloned.tmdbId && x.tmdbId === cloned.tmdbId) || (x.id && x.id === cloned.id));
           if (idx !== -1) {
             updated.all[idx].moviesdaFileId = liveMatch.fileId;
             updated.all[idx].qualities = liveMatch.qualities;
@@ -1571,6 +1706,7 @@ async function syncDashboardCatalog(force = false) {
       return db.localeCompare(da);
     }).slice(0, 30);
 
+    // Bounded IMDb rating enrichment on top homepage items (strictly capped to stay fast)
     const imdbTargets = dedupeCatalogArray([
       ...updated.hero_slides,
       ...updated.latest_six,
@@ -1625,6 +1761,7 @@ async function syncDashboardCatalog(force = false) {
     updated.shows.forEach(sanitizeMovieImages);
     updated.anime.forEach(sanitizeMovieImages);
 
+    // Zero movie duplication guarantee across every section
     updated.all = dedupeCatalogArray(updated.all);
     updated.hero = dedupeCatalogArray(updated.hero);
     updated.hero_slides = dedupeCatalogArray(updated.hero_slides);
@@ -1767,19 +1904,21 @@ async function searchMovies(query, lang = null) {
       let voteAvg = 6.5;
       try { voteAvg = Math.round((parseFloat(r.vote_average) || 6.5) * 10) / 10; } catch (e) {}
 
-      const cleanTitleKey = rawTitle.toLowerCase().replace(/\[.*?\]/g, "").trim();
-      let matchedTmdb = findKnownTmdbId(cleanTitleKey);
+      const isTvHint = /\b(s\d{1,2}\s*e\d{1,2}|s\d{1,2}|season\s*\d+|web\s*series|tv\s*series)\b/i.test(rawTitle) ||
+        /game of thrones|house of the dragon|stranger things|severance|the boys|breaking bad|witcher|money heist|wednesday|fallout|shogun|mirzapur|sacred games|farzi|panchayat/i.test(rawTitle) ||
+        normalizeLookupTitleKey(rawTitle) === 'dark';
+      let matchedTmdb = !isTvHint ? findKnownTmdbId(rawTitle) : null;
       if (!matchedTmdb) {
-        matchedTmdb = await resolveTmdbForNetmirrorItem(rawTitle, relYear);
+        matchedTmdb = await resolveTmdbForNetmirrorItem(rawTitle, relYear, isTvHint ? 'tv' : (r.media_type || null), itemLang);
       }
-      const realTmdbId = matchedTmdb ? String(matchedTmdb) : mid;
-      const isTvShow = [
+      const realTmdbId = (matchedTmdb && /^\d+$/.test(String(matchedTmdb))) ? Number(matchedTmdb) : null;
+      const isTvShow = isTvHint || [
         "1399", "94997", "66732", "95396", "76479", "1396", "100088", "93405",
         "84958", "82856", "71912", "71446", "119051", "70523", "126308", "106379"
-      ].includes(String(realTmdbId)) || /game of thrones|house of the dragon|stranger things|severance|the boys|breaking bad|witcher|money heist|wednesday|fallout|shogun|dark|mirzapur|sacred games|farzi|panchayat/i.test(rawTitle);
+      ].includes(String(realTmdbId || ""));
 
       results.push({
-        id: uid,
+        id: realTmdbId ? `tmdb-${realTmdbId}` : uid,
         netmirrorId: mid,
         netId: mid,
         nid: mid,
@@ -1791,7 +1930,7 @@ async function searchMovies(query, lang = null) {
         rating: voteAvg,
         match: '95%',
         maturity: 'U/A 16+',
-        duration: '2h 25m',
+        duration: isTvShow ? 'Series' : '2h 25m',
         genres: ['Drama', 'Action'],
         qualities: ['4K', '1080p'],
         platform: 'Direct',
@@ -1813,15 +1952,20 @@ async function searchMovies(query, lang = null) {
   try {
     const tmdbData = await fetchTmdbApi('/search/multi', { query, include_adult: 'false' });
     for (const item of (tmdbData.results || [])) {
+      if (!item || item.media_type === 'person') continue;
       const m = normalizeMovie(item);
-      const cleanNormTitle = m.title.toLowerCase().replace(/[^a-z0-9]/g, ' ').trim();
+      const cleanNormTitle = normalizeLookupTitleKey(cleanSearchTitleForTmdb(m.title));
       const existing = results.find(r => {
-        const rNorm = r.title.toLowerCase().replace(/\[.*?\]|\(.*?\)/g, '').replace(/[^a-z0-9]/g, ' ').trim();
-        return rNorm === cleanNormTitle;
+        const sameType = (r.mediaType || 'movie') === (m.mediaType || 'movie');
+        if (!sameType) return false;
+        if (r.tmdbId && m.tmdbId && Number(r.tmdbId) === Number(m.tmdbId)) return true;
+        const rNorm = normalizeLookupTitleKey(cleanSearchTitleForTmdb(r.title));
+        const yearMatch = !r.year || !m.year || Math.abs(Number(r.year) - Number(m.year)) <= 1;
+        return Boolean(cleanNormTitle && rNorm === cleanNormTitle && yearMatch);
       });
       if (existing) {
-        if (existing.netmirrorId && (!existing.tmdbId || String(existing.tmdbId) === String(existing.netmirrorId))) {
-          existing.tmdbId = String(m.id);
+        if (!existing.tmdbId && m.tmdbId) {
+          existing.tmdbId = m.tmdbId;
         }
         if (!existing.poster || existing.poster.includes('/api/poster')) {
           existing.poster = m.poster;
@@ -1837,6 +1981,19 @@ async function searchMovies(query, lang = null) {
   }
 
   const dedupedResults = dedupeCatalogArray(results);
+  const qNormSort = normalizeLookupTitleKey(query);
+  dedupedResults.sort((a, b) => {
+    const aPinned = (a.id === 'om-operation-mole-tamil-2026' || a.id === 'scene-tamil-2026') ? 1 : 0;
+    const bPinned = (b.id === 'om-operation-mole-tamil-2026' || b.id === 'scene-tamil-2026') ? 1 : 0;
+    if (aPinned !== bPinned) return bPinned - aPinned;
+    const aValid = a.tmdbId ? 1 : 0;
+    const bValid = b.tmdbId ? 1 : 0;
+    if (aValid !== bValid) return bValid - aValid;
+    const aExact = normalizeLookupTitleKey(cleanSearchTitleForTmdb(a.title)) === qNormSort ? 1 : 0;
+    const bExact = normalizeLookupTitleKey(cleanSearchTitleForTmdb(b.title)) === qNormSort ? 1 : 0;
+    if (aExact !== bExact) return bExact - aExact;
+    return 0;
+  });
   if (lang && lang.toLowerCase() !== 'all') {
     const filtered = dedupedResults.filter(r => (r.language || '').toLowerCase() === lang.toLowerCase());
     return filtered.length ? filtered : dedupedResults;
@@ -2025,7 +2182,7 @@ function generate1TamilMVHtml(tmId, mtype, title, lang, year, prefix = "") {
   const safeTitle = (title || "Movie").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   const cleanSearchTitle = (title || "Movie").replace(/\[.*?\]/g, "").replace(/[^\w\s]/g, " ").replace(/\s+/g, " ").trim();
   const isTv = mtype === "tv";
-  const fallbackStream = isTv
+  const fallbackStream = isTv 
     ? `https://vidlink.pro/tv/${tmId}/1/1?multiLang=true`
     : `https://vidlink.pro/movie/${tmId}?multiLang=true`;
 
@@ -2229,8 +2386,6 @@ const KNOWN_VERIFIED_POSTERS = {
   "sandakari": { poster: "https://image.tmdb.org/t/p/w500/uAxbv8F1m0J2sYUihklnRQpqge1.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/zHdeIe0REV8FdAalSR75HtWLDql.jpg", tmdbId: 1627516 },
   "pushpaka vimanam": { poster: "https://image.tmdb.org/t/p/w500/jd5vrm1WnNJ1ifTqajKGEJexzzI.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/i5rbYSbN7kvhOnr0u2pxOHusMrv.jpg", tmdbId: 878470 },
   "gandhi talks": { poster: "https://image.tmdb.org/t/p/w500/p4iQT3s97T3gQOLhTj0UplzYMOj.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/4Cqad6ZpWJRhBumGE1QwHs9pVuB.jpg", tmdbId: 786567 },
-  "manglik": { poster: "https://image.tmdb.org/t/p/w500/kfc4w3OX8QsFm8f9MPUdmGheNl3.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/zYiUafcGC7JqK01GYbkimBYNaUR.jpg", tmdbId: 103250 },
-  "mr mrs office": { poster: "https://image.tmdb.org/t/p/w500/upwdEyhhYZ7pT2hD535fr2MGfpx.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/m0ks2o59mOAz6WdCybJ5FAUNTOU.jpg", tmdbId: 103260 },
   "ramayana": { poster: "https://image.tmdb.org/t/p/w500/7wHBYs8H4F2Wsh8hP6fM8ZlWwXJ.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/4qshTjY0uW1eWz8eB0zXlB8Kx0p.jpg", tmdbId: 656908 },
   "yezhu kadal yezhu malai": { poster: "https://image.tmdb.org/t/p/w500/wdWQA1IVCYiTTEZMSnWl1tzhBd3.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/iipz8h0FT6pKI29A6DfRunYuLok.jpg", tmdbId: 954445 }
 };
@@ -2273,7 +2428,7 @@ const MOVIESDA_VERIFIED_MAP = {
   "lakshmikanthan kolai vazhakku": "103196",
   "aazam": "103176",
   "aakhri sawal": "103168",
-  "anakapalli": "103150",
+  "anakapalli": "103147",
   "cold call": "103140",
   "sampurna": "103124",
   "meethe mein kya hai": "103075",
@@ -2345,29 +2500,57 @@ const MOVIESDA_TMDB_MAP = {
   1338751: "103262",  // Angelina
   1786905: "103254",  // All Pass
   1618200: "103032",  // The Dark Heaven
-  1515692: "103150",  // Anakapalli
-  1528659: "103140",  // Cold Call
-  1531720: "102943",  // Baththa
+  1690876: "103147",  // Anakapalli
+  1773328: "103140",  // Cold Call
+  1515692: "102943",  // Baththa
   1578079: "102743",  // Dorothy
   1505305: "102966",  // Immortal
+  1038487: "103176",  // Aazam
+  1600771: "103168",  // Aakhri Sawal
+  1620357: "103196",  // Lakshmikanthan Kolai Vazhakku
+  1729796: "103193",  // Tula Pahta
+  1606527: "102870",  // 418
+  1709391: "103932",  // Hanuman Ansh
+  1800255: "103868",  // Enemy Of The Smuggler
   626392: "95553",   // Master
   927342: "88497",   // Amaran
   1129608: "86701",  // GOAT
   1118224: "85289",  // Maharaja
   949229: "82168",   // Leo
-  1075794: "82168",  // Leo alt
   937020: "81231",   // Jailer
   743563: "74672",   // Vikram
   660046: "79747",   // Ponniyin Selvan
   673692: "73806",   // Doctor
   587030: "62704",   // Kaithi
   576928: "62513",   // Asuran
+  855400: "70596",   // Jai Bhim
+  595228: "65497",   // Soorarai Pottru
   1093966: "87369",  // Vettaiyan
   1136418: "86088",  // Raayan
-  1182047: "87208",  // Lubber Pandhu
-  1171178: "87066",  // Meiyazhagan
-  1011985: "88746",  // Pushpa 2
+  979250: "86639",   // Demonte Colony 2
+  1097000: "87208",  // Lubber Pandhu
+  1136423: "87066",  // Meiyazhagan
+  857598: "88746",   // Pushpa 2
 };
+
+const MOVIESDA_VERIFIED_NORM_MAP = (() => {
+  const m = {};
+  for (const [k, v] of Object.entries(MOVIESDA_VERIFIED_MAP)) {
+    const nk = k.toLowerCase().replace(/\[.*?\]|\(.*?\)/g, " ").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+    if (nk) m[nk] = v;
+  }
+  return m;
+})();
+
+const MOVIESDA_FILE_TO_TMDB_SET = (() => {
+  const m = new Map();
+  for (const [tidStr, fid] of Object.entries(MOVIESDA_TMDB_MAP)) {
+    const tid = Number(tidStr);
+    if (!m.has(fid)) m.set(fid, new Set());
+    m.get(fid).add(tid);
+  }
+  return m;
+})();
 
 const DEFAULT_MOVIESDA_DOMAINS = [
   process.env.MOVIESDA_BASE_URL,
@@ -2738,28 +2921,23 @@ async function resolveMoviesdaLive(titleOrUrl, yearHint = null) {
 }
 
 function getVerifiedMoviesdaFileId(title, tmdbId) {
-  if (tmdbId && MOVIESDA_TMDB_MAP[Number(tmdbId)]) {
-    return MOVIESDA_TMDB_MAP[Number(tmdbId)];
+  const numTmdb = (tmdbId && !isNaN(Number(tmdbId)) && Number(tmdbId) > 0) ? Number(tmdbId) : null;
+  if (numTmdb && MOVIESDA_TMDB_MAP[numTmdb]) {
+    return MOVIESDA_TMDB_MAP[numTmdb];
   }
   if (!title) return null;
-  const raw = String(title).toLowerCase().replace(/\[.*?\]|\(.*?\)/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
-  const clean = raw.replace(/\b(2026|2025|2024|tamil|movie|movies|web|series|hq|predvd|hd|dvd|rip|original)\b/g, "").replace(/\s+/g, " ").trim();
-  if (clean && MOVIESDA_VERIFIED_MAP[clean]) {
-    return MOVIESDA_VERIFIED_MAP[clean];
+  const raw = String(title).toLowerCase().replace(/\[.*?\]|\(.*?\)/g, " ").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  const clean = raw.replace(/\b(19\d{2}|20[0-2]\d|tamil|telugu|hindi|malayalam|kannada|english|dubbed|multi|audio|movie|movies|web|series|hq|predvd|pre|hd|uhd|4k|1080p|720p|480p|360p|dvd|rip|hdrip|webrip|bluray|hdts|cam|original|orginal|v2|v3|proper|full|esub|print)\b/g, " ").replace(/\s+/g, " ").trim();
+  const candidate = (clean && MOVIESDA_VERIFIED_NORM_MAP[clean]) || (raw && MOVIESDA_VERIFIED_NORM_MAP[raw]) || null;
+  if (!candidate) return null;
+
+  // Prevent matching homonymous foreign/other-language films whose TMDB ID differs from the mapped Moviesda Tamil film
+  const knownTmdbsForFile = MOVIESDA_FILE_TO_TMDB_SET.get(String(candidate));
+  if (numTmdb && knownTmdbsForFile && !knownTmdbsForFile.has(numTmdb)) {
+    const isSelfUploadId = [...MOVIESDA_FILE_TO_TMDB_SET.keys()].includes(String(numTmdb));
+    if (!isSelfUploadId) return null;
   }
-  if (raw && MOVIESDA_VERIFIED_MAP[raw]) {
-    return MOVIESDA_VERIFIED_MAP[raw];
-  }
-  const padded = " " + clean + " ";
-  const sortedKeys = Object.keys(MOVIESDA_VERIFIED_MAP).sort((a, b) => b.length - a.length);
-  for (const k of sortedKeys) {
-    if (k.length < 3) continue;
-    const paddedKey = " " + k.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim() + " ";
-    if (padded.includes(paddedKey)) {
-      return MOVIESDA_VERIFIED_MAP[k];
-    }
-  }
-  return null;
+  return candidate;
 }
 
 function resolveMoviesdaFileId(title, fallback = null, tmdbId = null) {
@@ -2833,7 +3011,7 @@ function generateMoviesdaHtml(tmId, mtype, title, lang, year, prefix = "") {
   const embedUrl = `${prefix}/stream/moviesda/embed?file_id=${fileId}&title=${encodeURIComponent(cleanTitle)}&year=${year}`;
   const downloadUrl = `${prefix}/api/download?file_id=${fileId}&title=${encodeURIComponent(cleanTitle)}&year=${year}`;
   const isTv = mtype === "tv";
-  const fallbackStream = isTv
+  const fallbackStream = isTv 
     ? `https://vidlink.pro/tv/${tmId}/1/1?multiLang=true`
     : `https://vidlink.pro/movie/${tmId}?multiLang=true`;
 
@@ -3497,6 +3675,29 @@ module.exports = async (req, res) => {
     return res.end(JSON.stringify({ query: q, results }));
   }
 
+  // 3a. Authoritative TMDB Resolver by Title/Year/Type/Language
+  if (pathname === '/api/resolve_tmdb') {
+    const title = (u.searchParams.get('title') || '').trim();
+    const year = u.searchParams.get('year') || '';
+    const mtype = u.searchParams.get('type') === 'tv' ? 'tv' : (u.searchParams.get('type') === 'movie' ? 'movie' : null);
+    const lang = u.searchParams.get('lang') || '';
+    let resolvedId = null;
+    if (title) {
+      resolvedId = await resolveTmdbForNetmirrorItem(title, year, mtype, lang);
+    }
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'public, max-age=3600',
+      'Access-Control-Allow-Origin': '*'
+    });
+    return res.end(JSON.stringify({
+      status: resolvedId ? 'ok' : 'not_found',
+      title,
+      tmdbId: resolvedId ? Number(resolvedId) : null,
+      mediaType: mtype || 'movie'
+    }));
+  }
+
   // 3b. Official Trailer Resolver (Dynamic TMDB + YouTube Verified Streaming)
   if (pathname === '/api/trailer') {
     const tmdbId = u.searchParams.get('tmdb_id') || u.searchParams.get('id') || '';
@@ -3647,12 +3848,10 @@ module.exports = async (req, res) => {
     }
     const resolvedId = fileId || tmId || null;
     let streamTarget = null;
-    if (resolvedId) {
-      if (String(resolvedId).length >= 7) {
-        streamTarget = `https://vidlink.pro/movie/${resolvedId}?multiLang=true`;
-      } else {
-        streamTarget = `https://play.onestream.today/stream/page/${resolvedId}`;
-      }
+    if (fileId) {
+      streamTarget = `https://play.onestream.today/stream/page/${fileId}`;
+    } else if (tmId) {
+      streamTarget = `https://vidlink.pro/movie/${tmId}?multiLang=true`;
     }
     res.writeHead(200, {
       "Content-Type": "application/json",
@@ -3688,7 +3887,7 @@ module.exports = async (req, res) => {
 
   // 7c. Moviesda Direct Watermark-Free Stream Proxy
   if (pathname === "/stream/moviesda/embed") {
-    const fileId = u.searchParams.get("file_id") || "103147";
+    const fileId = u.searchParams.get("file_id") || "";
     const tmIdFallback = String(u.searchParams.get("tm_id") || "").replace(/[^0-9]/g, "");
     const mtypeFallback = u.searchParams.get("type") === "tv" ? "tv" : "movie";
     const seFallback = Math.max(1, parseInt(u.searchParams.get("se") || "1", 10) || 1);
@@ -3698,6 +3897,15 @@ module.exports = async (req, res) => {
           ? `https://vidlink.pro/tv/${encodeURIComponent(tmIdFallback)}/${seFallback}/${epFallback}?multiLang=true&primaryColor=e50914&autoplay=true`
           : `https://vidlink.pro/movie/${encodeURIComponent(tmIdFallback)}?multiLang=true&primaryColor=e50914&autoplay=true`)
       : "";
+    if (!fileId || fileId === "null" || fileId === "undefined") {
+      if (cloudFallbackUrl) {
+        const fallbackStreamHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,iframe{width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;overflow:hidden!important;}</style><script>document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></head><body><iframe src="${cloudFallbackUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe></body></html>`;
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "frame-ancestors *;", "Access-Control-Allow-Origin": "*" });
+        return res.end(fallbackStreamHtml);
+      }
+      res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(`<!DOCTYPE html><html><body style="margin:0;background:#000;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;"><div>No Moviesda stream available for this title — switch server below.</div></body></html>`);
+    }
     try {
       const targetUrl = `https://play.onestream.today/stream/page/${fileId}`;
       const { buffer, statusCode } = await fetchBuffer(targetUrl, {
@@ -3820,7 +4028,7 @@ module.exports = async (req, res) => {
     return res.end(html);
   }
 
-  // 7d. Universal Clean Embed Proxy (No Sandbox Needed, Strips Ads/Redirects/Sandbox-Checks + Tunes HLS Buffer)
+  // 7d. Universal Clean Embed Proxy (Supports all 8 deduplicated servers + dynamic redirect resolution)
   if (pathname === '/stream/embed/proxy') {
     const rawTarget = u.searchParams.get('url') || '';
     if (!rawTarget || !rawTarget.startsWith('https://')) {
@@ -3862,20 +4070,19 @@ module.exports = async (req, res) => {
         return res.end(`<!DOCTYPE html><html><body style="margin:0;background:#000;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;"><div>Server busy — click Next Server</div></body></html>`);
       }
 
-      // 1. Strip anti-sandbox & anti-embed checks (sand.js, plum.js, sandDetect, framebusters)
+      // Strip provider scripts that enforce sandbox/frame checks or inject known ad redirectors.
       htmlStr = htmlStr
         .replace(/<meta[^>]*name=["'](?:clckd|popads|monetag)[^>]*>/gi, '')
         .replace(/<script[^>]*\bsrc=["'][^"']*(?:\/sand\.js|plum\.js|disable-devtool)[^"']*["'][^>]*>[\s\S]*?<\/script>/gi, '')
         .replace(/<script[^>]*>(?:(?!<\/script>)[\s\S])*?(?:Please Disable Sandbox|Remove sandbox attributes|sandDetect|sand_guard|disable-devtool|window\.top\s*!==\s*window\.self|top\.location\s*=)[\s\S]*?<\/script>/gi, '<script>/* Sandbox & framebust checks stripped */</script>');
 
-      // 2. Strip ad popunders, redirectors, and trackers
       htmlStr = htmlStr
         .replace(/<script[^>]*\bsrc=["'][^"']*(?:aclib|acscdn|popunder|monetag|profiton|reliedhounder|histats|popads|popcash|watched\.cx|adsterra|exoclick|juicyads|hilltopads)[^"']*["'][^>]*>[\s\S]*?<\/script>/gi, '')
         .replace(/<script[^>]*>(?:(?!<\/script>)[\s\S])*?(?:popundersPerIP|histats\.com|aclib|acscdn|monetag|reliedhounder|watched\.cx|adsterra|exoclick|window\.open\s*\()[\s\S]*?<\/script>/gi, '<script>/* Ad scripts stripped */</script>')
         .replace(/\bonclick\s*=\s*["'][^"']*(?:window\.open|popunder|redirect)[^"']*["']/gi, '');
 
-      // 3. Inject <base>, popup guard, F-key parent fullscreen bridge, and HLS.js zero-buffer tuning
-      const shieldAndBufferHead = `<head>
+      // Preserve provider compatibility, popup guard, F-key parent fullscreen bridge, and HLS tuning.
+      const compatibilityHead = `<head>
 <base href="${resolvedBaseHref}">
 <link rel="dns-prefetch" href="//${effectiveTarget.hostname}">
 <link rel="preconnect" href="${resolvedOrigin}" crossorigin>
@@ -3908,7 +4115,6 @@ module.exports = async (req, res) => {
       } catch (err) {}
     }
   }, true);
-  // Tune HLS.js for instant startup & zero mid-stream buffering
   var origHls = window.Hls;
   Object.defineProperty(window, 'Hls', {
     configurable: true,
@@ -3942,9 +4148,9 @@ module.exports = async (req, res) => {
 </script>`;
 
       if (/<head>/i.test(htmlStr)) {
-        htmlStr = htmlStr.replace(/<head>/i, shieldAndBufferHead);
+        htmlStr = htmlStr.replace(/<head>/i, compatibilityHead);
       } else {
-        htmlStr = shieldAndBufferHead + htmlStr;
+        htmlStr = compatibilityHead + htmlStr;
       }
 
       res.writeHead(200, {
@@ -4009,57 +4215,7 @@ module.exports = async (req, res) => {
         return res.end(fallbackCleanEmbed);
       }
 
-      // Strip upstream redirect, popunder, ad-network, and devtool-blocker scripts
-      htmlStr = htmlStr
-        .replace(/<script[^>]*src=["'][^"']*(?:aclib|acscdn|popunder|monetag|profiton|reliedhounder|disable-devtool|histats|watched\.cx)[^"']*["'][^>]*>[\s\S]*?<\/script>/gi, '')
-        .replace(/<script[^>]*>(?:(?!<\/script>)[\s\S])*?(?:window\.open|top\.location|parent\.location|popunder|aclib|monetag|watched\.cx|disable-devtool)[\s\S]*?<\/script>/gi, '');
-
       const baseTag = '<base href="https://webvp.watch21.shop/play/">';
-      const playerHints = `
-        <link rel="dns-prefetch" href="//webvp.watch21.shop">
-        <link rel="preconnect" href="https://webvp.watch21.shop" crossorigin>
-        <script>
-          (function() {
-            window.DisableDevtool = function() {};
-            // Smooth HLS.js & HTML5 video buffering optimization
-            var origHls = window.Hls;
-            Object.defineProperty(window, 'Hls', {
-              configurable: true,
-              get: function() { return origHls; },
-              set: function(HlsClass) {
-                if (typeof HlsClass === 'function') {
-                  var PatchedHls = function(config) {
-                    var tuned = Object.assign({
-                      enableWorker: true,
-                      lowLatencyMode: false,
-                      maxBufferLength: 45,
-                      maxMaxBufferLength: 120,
-                      backBufferLength: 30,
-                      startLevel: -1,
-                      abrEwmaDefaultEstimate: 2500000,
-                      fragLoadingMaxRetry: 6,
-                      manifestLoadingMaxRetry: 4,
-                      levelLoadingMaxRetry: 4
-                    }, config || {});
-                    return new HlsClass(tuned);
-                  };
-                  PatchedHls.prototype = HlsClass.prototype;
-                  Object.setPrototypeOf(PatchedHls, HlsClass);
-                  origHls = PatchedHls;
-                } else {
-                  origHls = HlsClass;
-                }
-              }
-            });
-            document.addEventListener('DOMContentLoaded', function() {
-              document.querySelectorAll('video').forEach(function(v) {
-                v.preload = 'auto';
-                v.setAttribute('playsinline', '');
-              });
-            });
-          })();
-        </script>
-      `;
       const customStyles = `
         <style>
           html, body {
@@ -4092,9 +4248,9 @@ module.exports = async (req, res) => {
         </style>
       `;
       if (htmlStr.includes('<head>')) {
-        htmlStr = htmlStr.replace('<head>', `<head>${baseTag}${playerHints}${customStyles}`);
+        htmlStr = htmlStr.replace('<head>', `<head>${baseTag}${customStyles}`);
       } else {
-        htmlStr = `<head>${baseTag}${playerHints}${customStyles}</head>` + htmlStr;
+        htmlStr = `<head>${baseTag}${customStyles}</head>` + htmlStr;
       }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(htmlStr);
@@ -4104,7 +4260,7 @@ module.exports = async (req, res) => {
     }
   }
 
-  // 8b. Rivo Clean Embed Resolver (Strips ads/redirects, injects F-key fullscreen bridge)
+  // 8b. Rivo Clean Embed Resolver (Uses working VidRift + VidZee + CineSrc mirrors, zero blocked domain)
   if (pathname === '/stream/rivo/embed') {
     const tmId = String(u.searchParams.get('tm_id') || u.searchParams.get('id') || '').replace(/[^0-9]/g, '');
     const mtype = u.searchParams.get('type') === 'tv' ? 'tv' : 'movie';
@@ -4178,7 +4334,7 @@ module.exports = async (req, res) => {
             })).filter(s => s.src)
           : [];
 
-        const htmlPlayer = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script><style>html,body{width:100%;height:100%;margin:0;padding:0;background:#000;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;}video{width:100%;height:100%;object-fit:contain;background:#000;}.dhq-bar{position:fixed;top:10px;right:12px;z-index:9999;display:flex;flex-wrap:wrap;gap:6px;background:rgba(10,10,16,.82);backdrop-filter:blur(12px);padding:5px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.15);}.dhq-btn{background:rgba(255,255,255,.08);color:#e5e7eb;border:0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}.dhq-btn.active{background:#e50914;color:#fff;}</style></head><body><div class="dhq-bar" id="dhqBar">${tracks.map((t, i) => `<button class="dhq-btn ${i===0?'active':''}" onclick="pickTrack(${i},this)">🔊 ${t.label.replace(/</g,'&lt;')}</button>`).join('')}<button class="dhq-btn" onclick="openFallback()">☁️ Mirror</button></div><video id="dhqVid" controls autoplay playsinline>${subs.map((s, i) => `<track kind="subtitles" label="${s.label.replace(/"/g,'')}" src="${s.src.replace(/"/g,'')}" ${i===0?'default':''}>`).join('')}</video><script>var tracks=${JSON.stringify(tracks)};var fbUrl=${JSON.stringify(fallbackUrl)};var v=document.getElementById('dhqVid');var hls=null;var curIdx=0;var switchedFb=false;function openFallback(){if(switchedFb)return;switchedFb=true;if(hls){try{hls.destroy();}catch(e){}hls=null;}document.body.innerHTML='<iframe src="'+fbUrl+'" style="width:100%;height:100%;border:0;display:block;" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>';}function loadUrl(u){if(hls){try{hls.destroy();}catch(e){}hls=null;}if(/\\.m3u8/i.test(u)&&window.Hls&&window.Hls.isSupported()){hls=new Hls();hls.on(window.Hls.Events.ERROR,function(e,d){if(d&&d.fatal)nextOrFb();});hls.loadSource(u);hls.attachMedia(v);}else{v.src=u;v.play().catch(function(){});}}function pickTrack(i,b){curIdx=i;var cur=v.currentTime||0;loadUrl(tracks[i].url);v.addEventListener('loadedmetadata',function once(){v.removeEventListener('loadedmetadata',once);try{if(cur>2)v.currentTime=cur;}catch(e){}});document.querySelectorAll('.dhq-btn').forEach(function(x){x.classList.remove('active');});if(b)b.classList.add('active');}function nextOrFb(){if(curIdx+1<tracks.length){var btns=document.querySelectorAll('.dhq-btn');pickTrack(curIdx+1,btns[curIdx+1]);}else{openFallback();}}v.addEventListener('error',nextOrFb);setTimeout(function(){if(!switchedFb&&v.readyState<1)openFallback();},2800);window.addEventListener('message',function(e){if(!e||!e.data)return;if(e.data==='stop'||e.data==='pause'){try{v.pause();}catch(er){}}else if(e.data.type==='player:seek_relative'){try{v.currentTime=Math.max(0,(v.currentTime||0)+(Number(e.data.seconds)||0));}catch(er){}}});document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);loadUrl(tracks[0].url);</script></body></html>`;
+        const htmlPlayer = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script><style>html,body{width:100%;height:100%;margin:0;padding:0;background:#000;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;}video{width:100%;height:100%;object-fit:contain;background:#000;}.dhq-bar{position:fixed;top:10px;right:12px;z-index:9999;display:flex;flex-wrap:wrap;gap:6px;background:rgba(10,10,16,.82);backdrop-filter:blur(12px);padding:5px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.15);}.dhq-btn{background:rgba(255,255,255,.08);color:#e5e7eb;border:0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}.dhq-btn.active{background:#e50914;color:#fff;}</style></head><body><div class="dhq-bar" id="dhqBar">${tracks.map((t, i) => `<button class="dhq-btn ${i===0?'active':''}" onclick="pickTrack(${i},this)">🔊 ${t.label.replace(/</g,'&lt;')}</button>`).join('')}<button class="dhq-btn" onclick="openFallback()">☁️ Mirror</button></div><video id="dhqVid" controls autoplay playsinline>${subs.map((s, i) => `<track kind="subtitles" label="${s.label.replace(/"/g,'')}" src="${s.src.replace(/"/g,'')}" ${i===0?'default':''}>`).join('')}</video><script>var tracks=${JSON.stringify(tracks)};var fbUrl=${JSON.stringify(fallbackUrl)};var v=document.getElementById('dhqVid');var hls=null;var curIdx=0;var switchedFb=false;function openFallback(){if(switchedFb)return;switchedFb=true;if(hls){try{hls.destroy();}catch(e){}hls=null;}document.body.innerHTML='<iframe src="'+fbUrl+'" style="width:100%;height:100%;border:0;display:block;" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>';}function loadUrl(u){if(hls){try{hls.destroy();}catch(e){}hls=null;}if(/\\.m3u8/i.test(u)&&window.Hls&&window.Hls.isSupported()){hls=new Hls();hls.on(window.Hls.Events.ERROR,function(e,d){if(d&&d.fatal)nextOrFb();});hls.loadSource(u);hls.attachMedia(v);}else{v.src=u;v.play().catch(function(){});}}function pickTrack(i,b){curIdx=i;var cur=v.currentTime||0;loadUrl(tracks[i].url);v.addEventListener('loadedmetadata',function once(){v.removeEventListener('loadedmetadata',once);try{if(cur>2)v.currentTime=cur;}catch(e){}});document.querySelectorAll('.dhq-btn').forEach(function(x){x.classList.remove('active');});if(b)b.classList.add('active');}function nextOrFb(){if(curIdx+1<tracks.length){var btns=document.querySelectorAll('.dhq-btn');pickTrack(curIdx+1,btns[curIdx+1]);}else{openFallback();}}v.addEventListener('error',nextOrFb);setTimeout(function(){if(!switchedFb&&v.readyState<1)openFallback();},2800);loadUrl(tracks[0].url);window.addEventListener('message',function(e){if(!e||!e.data)return;if(e.data==='stop'||e.data==='pause'){try{v.pause();}catch(er){}}else if(e.data.type==='player:seek_relative'){try{v.currentTime=Math.max(0,(v.currentTime||0)+(Number(e.data.seconds)||0));}catch(err){}}});document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></body></html>`;
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': 'frame-ancestors *;', 'Access-Control-Allow-Origin': '*' });
         return res.end(htmlPlayer);
       }
@@ -4604,7 +4760,9 @@ module.exports.resolveTrailer = resolveTrailer;
 module.exports.VERIFIED_TRAILERS = VERIFIED_TRAILERS;
 module.exports.searchMovies = searchMovies;
 module.exports.KNOWN_TMDB_MAP = KNOWN_TMDB_MAP;
+module.exports.MOVIESDA_TMDB_MAP = MOVIESDA_TMDB_MAP;
 module.exports.findKnownTmdbId = findKnownTmdbId;
+module.exports.resolveTmdbForNetmirrorItem = resolveTmdbForNetmirrorItem;
 module.exports.getVerifiedMoviesdaFileId = getVerifiedMoviesdaFileId;
 module.exports.resolveMoviesdaMovieDetails = resolveMoviesdaMovieDetails;
 module.exports.scoreMoviesdaQuality = scoreMoviesdaQuality;

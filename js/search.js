@@ -125,10 +125,12 @@ class MovieshubSearchEngine {
 
   _canonKey(m) {
     if (!m) return "";
-    if (m.tmdbId && Number(m.tmdbId) > 0) return `tmdb:${m.tmdbId}`;
+    const isUploadId = Boolean((m.moviesdaFileId && m.tmdbId && String(m.tmdbId) === String(m.moviesdaFileId)) || (String(m.id || "").startsWith("mz-") && m.tmdbId && String(m.tmdbId) === String(m.id).slice(3)));
+    const mType = m.mediaType || "movie";
+    if (!isUploadId && m.tmdbId && Number(m.tmdbId) > 0) return `tmdb:${mType}:${m.tmdbId}`;
     if (m.imdbId && String(m.imdbId).startsWith("tt")) return `imdb:${String(m.imdbId).toLowerCase()}`;
     const norm = String(m.title || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    return norm ? `${norm}::${m.year || ""}` : String(m.id || "").toLowerCase();
+    return norm ? `${norm}::${m.year || ""}::${mType}` : String(m.id || "").toLowerCase();
   }
 
   /**

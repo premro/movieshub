@@ -18,8 +18,6 @@ const KNOWN_VERIFIED_POSTERS = {
   "sandakari": { poster: "https://image.tmdb.org/t/p/w500/uAxbv8F1m0J2sYUihklnRQpqge1.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/zHdeIe0REV8FdAalSR75HtWLDql.jpg", tmdbId: 1627516 },
   "pushpaka vimanam": { poster: "https://image.tmdb.org/t/p/w500/jd5vrm1WnNJ1ifTqajKGEJexzzI.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/i5rbYSbN7kvhOnr0u2pxOHusMrv.jpg", tmdbId: 878470 },
   "gandhi talks": { poster: "https://image.tmdb.org/t/p/w500/p4iQT3s97T3gQOLhTj0UplzYMOj.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/4Cqad6ZpWJRhBumGE1QwHs9pVuB.jpg", tmdbId: 786567 },
-  "manglik": { poster: "https://image.tmdb.org/t/p/w500/kfc4w3OX8QsFm8f9MPUdmGheNl3.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/zYiUafcGC7JqK01GYbkimBYNaUR.jpg", tmdbId: 103250 },
-  "mr mrs office": { poster: "https://image.tmdb.org/t/p/w500/upwdEyhhYZ7pT2hD535fr2MGfpx.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/m0ks2o59mOAz6WdCybJ5FAUNTOU.jpg", tmdbId: 103260 },
   "ramayana": { poster: "https://image.tmdb.org/t/p/w500/7wHBYs8H4F2Wsh8hP6fM8ZlWwXJ.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/4qshTjY0uW1eWz8eB0zXlB8Kx0p.jpg", tmdbId: 656908 },
   "yezhu kadal yezhu malai": { poster: "https://image.tmdb.org/t/p/w500/wdWQA1IVCYiTTEZMSnWl1tzhBd3.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/iipz8h0FT6pKI29A6DfRunYuLok.jpg", tmdbId: 954445 }
 };
@@ -109,25 +107,37 @@ class MovieshubApp {
   /* ================= MOVIE REGISTRY & LOOKUP ================= */
   registerMovie(m) {
     if (!m || !m.title) return;
+    const isFakeUploadTmdb = (obj) => Boolean(
+      (obj.moviesdaFileId && obj.tmdbId && String(obj.tmdbId) === String(obj.moviesdaFileId)) ||
+      (String(obj.id || "").startsWith("mz-") && obj.tmdbId && String(obj.tmdbId) === String(obj.id).slice(3))
+    );
     const cleanK = m.title.toLowerCase().trim();
     if (KNOWN_VERIFIED_POSTERS[cleanK]) {
       if (!m.poster || m.poster.includes("moviezda") || m.poster.includes("moviesda") || m.poster.includes("/api/poster")) {
         m.poster = KNOWN_VERIFIED_POSTERS[cleanK].poster;
         m.backdrop = KNOWN_VERIFIED_POSTERS[cleanK].backdrop;
-        if (KNOWN_VERIFIED_POSTERS[cleanK].tmdbId && (!m.tmdbId || m.tmdbId < 10000)) m.tmdbId = KNOWN_VERIFIED_POSTERS[cleanK].tmdbId;
+        if (KNOWN_VERIFIED_POSTERS[cleanK].tmdbId && (!m.tmdbId || m.tmdbId < 10000 || isFakeUploadTmdb(m))) m.tmdbId = KNOWN_VERIFIED_POSTERS[cleanK].tmdbId;
       }
     }
+    const mType = m.mediaType || "movie";
     if (m.id) {
       const strId = String(m.id);
       this.movieMap.set(strId, m);
-      if (strId.startsWith("tmdb-")) this.movieMap.set(strId.replace("tmdb-", ""), m);
-      if (strId.startsWith("netmirror-")) this.movieMap.set(strId.replace("netmirror-", ""), m);
+      if (strId.startsWith("tmdb-") && !isFakeUploadTmdb(m)) {
+        const rawTid = strId.replace("tmdb-", "");
+        this.movieMap.set(`tmdb:${mType}:${rawTid}`, m);
+        if (!this.movieMap.has(rawTid)) this.movieMap.set(rawTid, m);
+      }
     }
-    if (m.tmdbId) {
-      this.movieMap.set(String(m.tmdbId), m);
+    if (m.tmdbId && Number(m.tmdbId) > 0 && !isFakeUploadTmdb(m)) {
+      const tidKey = `tmdb:${mType}:${m.tmdbId}`;
+      this.movieMap.set(tidKey, m);
+      if (!this.movieMap.has(String(m.tmdbId))) {
+        this.movieMap.set(String(m.tmdbId), m);
+      }
     }
     const cleanTitle = (m.title || "").toLowerCase().trim();
-    if (cleanTitle) this.movieMap.set("t:" + cleanTitle, m);
+    if (cleanTitle) this.movieMap.set(`t:${cleanTitle}:${m.year || ""}:${mType}`, m);
   }
 
   getMovieById(id, fallbackCard = null) {
@@ -141,7 +151,7 @@ class MovieshubApp {
     }
 
     // 2. Main catalog search
-    let found = this.catalog.find(c => c.id === strId || String(c.id) === strId || (c.tmdbId && String(c.tmdbId) === strId));
+    let found = this.catalog.find(c => c.id === strId || String(c.id) === strId || (!strId.startsWith("netmirror-") && !strId.startsWith("mz-") && c.tmdbId && String(c.tmdbId) === strId));
     if (found) {
       this.registerMovie(found);
       return found;
@@ -149,7 +159,7 @@ class MovieshubApp {
 
     // 3. Continue watching
     if (this.continueWatching) {
-      found = this.continueWatching.find(c => c.id === strId || String(c.id) === strId || (c.tmdbId && String(c.tmdbId) === strId));
+      found = this.continueWatching.find(c => c.id === strId || String(c.id) === strId || (!strId.startsWith("netmirror-") && !strId.startsWith("mz-") && c.tmdbId && String(c.tmdbId) === strId));
       if (found) {
         this.registerMovie(found);
         return found;
@@ -174,7 +184,7 @@ class MovieshubApp {
           if (Array.isArray(arr)) allSections.push(...arr);
         });
       }
-      found = allSections.find(c => c && (c.id === strId || String(c.id) === strId || (c.tmdbId && String(c.tmdbId) === strId)));
+      found = allSections.find(c => c && (c.id === strId || String(c.id) === strId || (!strId.startsWith("netmirror-") && !strId.startsWith("mz-") && c.tmdbId && String(c.tmdbId) === strId)));
       if (found) {
         this.registerMovie(found);
         return found;
@@ -187,15 +197,16 @@ class MovieshubApp {
       const title = titleEl ? titleEl.textContent.trim() : (fallbackCard.querySelector(".card-img")?.getAttribute("alt") || "Movie");
       const poster = fallbackCard.querySelector(".card-img")?.getAttribute("src") || "";
       const lang = fallbackCard.querySelector(".card-lang-badge")?.textContent || "Tamil";
-      const cleanNumId = strId.replace("tmdb-", "").replace("netmirror-", "");
-      const tmdbId = (!isNaN(parseInt(cleanNumId, 10)) && parseInt(cleanNumId, 10) > 0) ? parseInt(cleanNumId, 10) : 927342;
+      const isNonTmdbPrefix = strId.startsWith("netmirror-") || strId.startsWith("mz-");
+      const cleanNumId = strId.replace("tmdb-", "");
+      const parsedTmdb = (!isNonTmdbPrefix && /^\d+$/.test(cleanNumId) && parseInt(cleanNumId, 10) > 0) ? parseInt(cleanNumId, 10) : null;
       const reconstructed = {
-        id: strId || `tmdb-${tmdbId}`,
-        tmdbId: tmdbId,
+        id: strId || (parsedTmdb ? `tmdb-${parsedTmdb}` : `title-${title.toLowerCase().replace(/[^a-z0-9]/g, "")}`),
+        tmdbId: parsedTmdb,
         title: title,
         poster: poster,
         language: lang,
-        year: 2026,
+        year: null,
         rating: 8.0
       };
       this.registerMovie(reconstructed);
@@ -243,9 +254,11 @@ class MovieshubApp {
     for (const raw of list) {
       if (!raw || !raw.title) continue;
       const m = this.categorizeMovie(raw);
-      const tmdbKey = (m.tmdbId && Number(m.tmdbId) > 0) ? `tmdb:${m.tmdbId}` : "";
+      const isUploadId = Boolean((m.moviesdaFileId && m.tmdbId && String(m.tmdbId) === String(m.moviesdaFileId)) || (String(m.id || "").startsWith("mz-") && m.tmdbId && String(m.tmdbId) === String(m.id).slice(3)));
+      const mType = m.mediaType || "movie";
+      const tmdbKey = (!isUploadId && m.tmdbId && Number(m.tmdbId) > 0) ? `tmdb:${mType}:${m.tmdbId}` : "";
       const imdbKey = (m.imdbId && String(m.imdbId).startsWith("tt")) ? `imdb:${String(m.imdbId).toLowerCase()}` : "";
-      const titleKey = `${String(m.title).toLowerCase().replace(/[^a-z0-9]/g, "")}::${m.year || ""}`;
+      const titleKey = `${String(m.title).toLowerCase().replace(/[^a-z0-9]/g, "")}::${m.year || ""}::${mType}`;
       const matchKey = [tmdbKey, imdbKey, titleKey].find(k => k && seen.has(k));
       if (matchKey) {
         const ex = seen.get(matchKey);

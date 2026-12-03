@@ -44,7 +44,7 @@ const MOVIESDA_VERIFIED_MAP = {
   "lakshmikanthan kolai vazhakku": "103196",
   "aazam": "103176",
   "aakhri sawal": "103168",
-  "anakapalli": "103150",
+  "anakapalli": "103147",
   "cold call": "103140",
   "sampurna": "103124",
   "meethe mein kya hai": "103075",
@@ -119,21 +119,25 @@ const MOVIESDA_TMDB_MAP = {
   1338751: "103262",  // Angelina
   1786905: "103254",  // All Pass
   1618200: "103032",  // The Dark Heaven
-  1515692: "103150",  // Anakapalli
-  1528659: "103140",  // Cold Call
-  1531720: "102943",  // Baththa
+  1690876: "103147",  // Anakapalli
+  1773328: "103140",  // Cold Call
+  1515692: "102943",  // Baththa
   1578079: "102743",  // Dorothy
   1505305: "102966",  // Immortal
+  1038487: "103176",  // Aazam
+  1600771: "103168",  // Aakhri Sawal
+  1620357: "103196",  // Lakshmikanthan Kolai Vazhakku
+  1729796: "103193",  // Tula Pahta
+  1606527: "102870",  // 418
+  1709391: "103932",  // Hanuman Ansh
+  1800255: "103868",  // Enemy Of The Smuggler
   626392: "95553",   // Master
   927342: "88497",   // Amaran
   1129608: "86701",  // GOAT
   1118224: "85289",  // Maharaja
   949229: "82168",   // Leo
-  1075794: "82168",  // Leo alt
   937020: "81231",   // Jailer
-  998844: "81231",   // Jailer alt
   743563: "74672",   // Vikram
-  725201: "74672",   // Vikram alt
   660046: "79747",   // Ponniyin Selvan
   673692: "73806",   // Doctor
   587030: "62704",   // Kaithi
@@ -142,36 +146,48 @@ const MOVIESDA_TMDB_MAP = {
   595228: "65497",   // Soorarai Pottru
   1093966: "87369",  // Vettaiyan
   1136418: "86088",  // Raayan
-  1034587: "86088",  // Raayan alt
   979250: "86639",   // Demonte Colony 2
-  1182047: "87208",  // Lubber Pandhu
-  1171178: "87066",  // Meiyazhagan
-  1011985: "88746",  // Pushpa 2
+  1097000: "87208",  // Lubber Pandhu
+  1136423: "87066",  // Meiyazhagan
+  857598: "88746",   // Pushpa 2
 };
 
+const MOVIESDA_VERIFIED_NORM_MAP = (() => {
+  const m = {};
+  for (const [k, v] of Object.entries(MOVIESDA_VERIFIED_MAP)) {
+    const nk = k.toLowerCase().replace(/\[.*?\]|\(.*?\)/g, " ").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+    if (nk) m[nk] = v;
+  }
+  return m;
+})();
+
+const MOVIESDA_FILE_TO_TMDB_SET = (() => {
+  const m = new Map();
+  for (const [tidStr, fid] of Object.entries(MOVIESDA_TMDB_MAP)) {
+    const tid = Number(tidStr);
+    if (!m.has(fid)) m.set(fid, new Set());
+    m.get(fid).add(tid);
+  }
+  return m;
+})();
+
 function getVerifiedMoviesdaFileId(title, tmdbId) {
-  if (tmdbId && MOVIESDA_TMDB_MAP[Number(tmdbId)]) {
-    return MOVIESDA_TMDB_MAP[Number(tmdbId)];
+  const numTmdb = (tmdbId && !isNaN(Number(tmdbId)) && Number(tmdbId) > 0) ? Number(tmdbId) : null;
+  if (numTmdb && MOVIESDA_TMDB_MAP[numTmdb]) {
+    return MOVIESDA_TMDB_MAP[numTmdb];
   }
   if (!title) return null;
-  const raw = String(title).toLowerCase().replace(/\[.*?\]|\(.*?\)/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
-  const clean = raw.replace(/\b(2026|2025|2024|tamil|movie|movies|web|series|hq|predvd|hd|dvd|rip|original)\b/g, "").replace(/\s+/g, " ").trim();
-  if (clean && MOVIESDA_VERIFIED_MAP[clean]) {
-    return MOVIESDA_VERIFIED_MAP[clean];
+  const raw = String(title).toLowerCase().replace(/\[.*?\]|\(.*?\)/g, " ").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  const clean = raw.replace(/\b(19\d{2}|20[0-2]\d|tamil|telugu|hindi|malayalam|kannada|english|dubbed|multi|audio|movie|movies|web|series|hq|predvd|pre|hd|uhd|4k|1080p|720p|480p|360p|dvd|rip|hdrip|webrip|bluray|hdts|cam|original|orginal|v2|v3|proper|full|esub|print)\b/g, " ").replace(/\s+/g, " ").trim();
+  const candidate = (clean && MOVIESDA_VERIFIED_NORM_MAP[clean]) || (raw && MOVIESDA_VERIFIED_NORM_MAP[raw]) || null;
+  if (!candidate) return null;
+
+  const knownTmdbsForFile = MOVIESDA_FILE_TO_TMDB_SET.get(String(candidate));
+  if (numTmdb && knownTmdbsForFile && !knownTmdbsForFile.has(numTmdb)) {
+    const isSelfUploadId = [...MOVIESDA_FILE_TO_TMDB_SET.keys()].includes(String(numTmdb));
+    if (!isSelfUploadId) return null;
   }
-  if (raw && MOVIESDA_VERIFIED_MAP[raw]) {
-    return MOVIESDA_VERIFIED_MAP[raw];
-  }
-  const padded = " " + clean + " ";
-  const sortedKeys = Object.keys(MOVIESDA_VERIFIED_MAP).sort((a, b) => b.length - a.length);
-  for (const k of sortedKeys) {
-    if (k.length < 3) continue;
-    const paddedKey = " " + k.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim() + " ";
-    if (padded.includes(paddedKey)) {
-      return MOVIESDA_VERIFIED_MAP[k];
-    }
-  }
-  return null;
+  return candidate;
 }
 
 function resolveMoviesdaFileId(title, fallback = null, tmdbId = null) {
@@ -183,9 +199,11 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
   const safeTitle = (title || "Movie").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   const hostPfx = (typeof window !== "undefined" && window.API_PREFIX) ? window.API_PREFIX : "";
   const embedUrl = fileId ? `${hostPfx}/stream/moviesda/embed?file_id=${encodeURIComponent(fileId)}&tm_id=${encodeURIComponent(tmId || "")}&type=${encodeURIComponent(mtype || "movie")}&se=${season || 1}&ep=${episode || 1}` : "";
-  const fallbackEmbedUrl = mtype === "tv"
-    ? `https://vidlink.pro/tv/${encodeURIComponent(tmId || "1399")}/${season || 1}/${episode || 1}?multiLang=true&primaryColor=e50914&autoplay=true`
-    : `https://vidlink.pro/movie/${encodeURIComponent(tmId || "1402181")}?multiLang=true&primaryColor=e50914&autoplay=true`;
+  const fallbackEmbedUrl = tmId
+    ? (mtype === "tv"
+      ? `https://vidlink.pro/tv/${encodeURIComponent(tmId)}/${season || 1}/${episode || 1}?multiLang=true&primaryColor=e50914&autoplay=true`
+      : `https://vidlink.pro/movie/${encodeURIComponent(tmId)}?multiLang=true&primaryColor=e50914&autoplay=true`)
+    : "";
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1365,8 +1383,8 @@ class MovieshubPlayer {
         "singham again": 1014214,
         "kadaikutty singam": 498821,
         "anniyan": 19978,
-        "ghajini": 19975,
-        "ghajini tamil": 19975,
+        "ghajini": 69636,
+        "ghajini tamil": 69636,
         "ghajini hindi": 14070,
         "sivaji": 24049,
         "sivaji: the boss": 24049,
@@ -1379,11 +1397,11 @@ class MovieshubPlayer {
         "thuppakki": 143010,
         "enthiran": 148284,
         "robot": 148284,
-        "2.0": 345915,
-        "kabali": 354859,
-        "kaala": 457837,
-        "petta": 554230,
-        "darbar": 592834,
+        "2.0": 373449,
+        "kabali": 366080,
+        "kaala": 459008,
+        "petta": 534993,
+        "darbar": 594139,
         "baahubali": 256040,
         "baahubali: the beginning": 256040,
         "baahubali the beginning": 256040,
@@ -1401,53 +1419,52 @@ class MovieshubPlayer {
         "pushpa": 690957,
         "pushpa: the rise": 690957,
         "pushpa the rise": 690957,
-        "pushpa 2": 1011985,
-        "pushpa 2: the rule": 1011985,
-        "pushpa 2 the rule": 1011985,
+        "pushpa 2": 857598,
+        "pushpa 2: the rule": 857598,
+        "pushpa 2 the rule": 857598,
         "varisu": 835017,
-        "beast": 849509,
+        "beast": 800383,
         "vettaiyan": 1093966,
         "raayan": 1136418,
         "demonte colony 2": 979250,
-        "lubber pandhu": 1182047,
-        "meiyazhagan": 1171178,
+        "lubber pandhu": 1097000,
+        "meiyazhagan": 1136423,
         "madha gaja raja": 280951,
-        "soorarai pottru": 653594,
-        "jai bhim": 870932,
-        "asuran": 598442,
-        "kaithi": 630566,
-        "doctor": 671039,
-        "don": 791977,
-        "ayalaan": 533514,
-        "captain miller": 1000676,
-        "vaathi": 915822,
-        "siruthai": 60938,
-        "ayan": 19973,
-        "paiyaa": 38686,
-        "ko": 62837,
-        "aaranya kaandam": 64303,
-        "super deluxe": 570775,
-        "pariyerum perumal": 538858,
-        "karnan": 672647,
-        "viduthalai": 859348,
-        "viduthalai part 1": 859348,
-        "jigarthanda doublex": 1058694,
-        "chithha": 1171541,
-        "irugapatru": 1182333,
-        "por thozhil": 1124578,
-        "good night": 1121965,
-        "dada": 1073866,
-        "love today": 1039690,
+        "soorarai pottru": 595228,
+        "jai bhim": 855400,
+        "asuran": 576928,
+        "kaithi": 587030,
+        "doctor": 673692,
+        "don": 895033,
+        "ayalaan": 755388,
+        "captain miller": 962074,
+        "vaathi": 918864,
+        "siruthai": 63448,
+        "ayan": 20049,
+        "paiyaa": 39523,
+        "ko": 63654,
+        "aaranya kaandam": 119123,
+        "super deluxe": 432011,
+        "pariyerum perumal": 462718,
+        "karnan": 680652,
+        "viduthalai": 786345,
+        "viduthalai part 1": 786345,
+        "jigarthanda doublex": 1007074,
+        "chithha": 1115253,
+        "irugapatru": 1074673,
+        "por thozhil": 1115239,
+        "good night": 1090969,
+        "dada": 965979,
+        "love today": 1032627,
         "om: operation mole": 1384528,
         "o.m: operation mole": 1384528,
         "om operation mole": 1384528,
         "operation mole": 1384528,
-        "om": 1384528,
         "meesaya murukku": 424336,
         "meesaya murukku 2": 1538457,
         "immortal": 1505305,
-        "cold call": 126743,
-        "anakapalli": 123090,
+        "cold call": 1773328,
+        "anakapalli": 1690876,
         "baththa": 1515692,
         "the dark heaven": 1618200,
         "dorothy": 1578079,
@@ -1486,7 +1503,6 @@ class MovieshubPlayer {
         "dune: part two": 693134,
         "dune part two": 693134,
         "dune 2": 693134,
-        "dune": 693134,
         "oppenheimer": 872585,
         "interstellar": 157336,
         "severance": 95396,
@@ -1498,51 +1514,74 @@ class MovieshubPlayer {
         "hotd": 94997
       };
 
+      const KNOWN_TMDB_NORM_MAP = {};
+      Object.keys(KNOWN_TMDB_MAP).forEach(k => {
+        const nk = k.toLowerCase().replace(/\[.*?\]|\(.*?\)/g, " ").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+        if (nk) KNOWN_TMDB_NORM_MAP[nk] = KNOWN_TMDB_MAP[k];
+      });
+
       let cleanTitle = (movie?.title || "").toLowerCase().replace(/\[.*?\]/g, "").trim();
 
       function findKnownTmdbId(title) {
         if (!title) return null;
-        const norm = String(title).toLowerCase().replace(/\[.*?\]|\(.*?\)/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
-        if (KNOWN_TMDB_MAP[norm]) return KNOWN_TMDB_MAP[norm];
-        
-        const padded = " " + norm + " ";
-        const sortedKeys = Object.keys(KNOWN_TMDB_MAP).sort((a, b) => b.length - a.length);
-        for (const k of sortedKeys) {
-          if (k.length < 3) continue;
-          const paddedKey = " " + k.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim() + " ";
-          if (padded.includes(paddedKey)) {
-            return KNOWN_TMDB_MAP[k];
+        const rawStr = String(title).toLowerCase();
+        const bracketMatches = [...rawStr.matchAll(/\[(.*?)\]|\((.*?)\)/g)]
+          .map(m => (m[1] || m[2] || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim())
+          .filter(Boolean);
+        const norm = rawStr.replace(/\[.*?\]|\(.*?\)/g, " ").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+        if (!norm) return null;
+        for (const b of bracketMatches) {
+          if (/^(tamil|hindi|telugu|malayalam|kannada|english)$/.test(b) && KNOWN_TMDB_NORM_MAP[`${norm} ${b}`]) {
+            return KNOWN_TMDB_NORM_MAP[`${norm} ${b}`];
           }
         }
+        if (KNOWN_TMDB_NORM_MAP[norm]) return KNOWN_TMDB_NORM_MAP[norm];
+        const stripped = norm
+          .replace(/\b(19\d{2}|20[0-2]\d|tamil|hindi|telugu|malayalam|kannada|english|dubbed|multi|audio|movie|movies|full|original|orginal|hd|uhd|4k|1080p|720p|480p|360p|hq|predvd|pre|dvd|hdts|hdrip|web|dl|webrip|bluray|brrip|cam|tc|v2|v3|proper|uncut|extended|esub|hc|print)\b/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (stripped && KNOWN_TMDB_NORM_MAP[stripped]) return KNOWN_TMDB_NORM_MAP[stripped];
         return null;
-      }
-
-      let resolvedTmdbId = null;
-      const knownMatch = findKnownTmdbId(cleanTitle);
-      if (knownMatch) {
-        resolvedTmdbId = String(knownMatch);
       }
 
       const isNetmirrorInternalId = movie?.netmirrorId && String(movie.tmdbId) === String(movie.netmirrorId);
       const isNetmirrorPrefixed = String(movie?.id || "").startsWith("netmirror-") && String(movie?.tmdbId) === String(movie?.id || "").replace("netmirror-", "");
-      const isKnownMoviesdaUploadId = movie?.tmdbId === 102966 || movie?.tmdbId === 103140 || movie?.tmdbId === 103147 || movie?.tmdbId === 103234;
+      const isMoviesdaUploadId = Boolean(
+        (movie?.moviesdaFileId && movie?.tmdbId && String(movie.tmdbId) === String(movie.moviesdaFileId)) ||
+        (String(movie?.id || "").startsWith("mz-") && movie?.tmdbId && String(movie.tmdbId) === String(movie?.id || "").slice(3)) ||
+        movie?.tmdbId === 102966 || movie?.tmdbId === 103140 || movie?.tmdbId === 103147 || movie?.tmdbId === 103150 || movie?.tmdbId === 103234
+      );
 
-      if (!resolvedTmdbId && movie?.tmdbId && !isNetmirrorInternalId && !isNetmirrorPrefixed && !isKnownMoviesdaUploadId) {
+      let resolvedTmdbId = null;
+      // 1. Prefer authoritative valid TMDB ID on the movie object first so homonyms (e.g. Doctor Strange vs Doctor, Beast 2022) never get overwritten
+      if (movie?.tmdbId && !isNetmirrorInternalId && !isNetmirrorPrefixed && !isMoviesdaUploadId) {
         if (!isNaN(parseInt(movie.tmdbId, 10)) && parseInt(movie.tmdbId, 10) > 0) {
           resolvedTmdbId = String(movie.tmdbId);
         }
       }
 
-      const rawId = String(movie?.id || "").replace("tmdb-", "").replace("netmirror-", "");
+      // 2. Fallback to exact known map (e.g. legacy Moviesda prints or unenriched cards)
       if (!resolvedTmdbId) {
-        if (rawId && !isNaN(parseInt(rawId, 10)) && parseInt(rawId, 10) > 100) {
+        const knownMatch = findKnownTmdbId(movie?.title || cleanTitle);
+        if (knownMatch) {
+          resolvedTmdbId = String(knownMatch);
+        }
+      }
+
+      const rawId = String(movie?.id || "").replace("tmdb-", "");
+      if (!resolvedTmdbId) {
+        if (!String(movie?.id || "").startsWith("netmirror-") && !String(movie?.id || "").startsWith("mz-") && rawId && !isNaN(parseInt(rawId, 10)) && parseInt(rawId, 10) > 0 && !isMoviesdaUploadId) {
           resolvedTmdbId = rawId;
         } else if (movie?.title && window.MOVIE_CATALOG) {
-          const match = window.MOVIE_CATALOG.find(c => c.title && c.title.toLowerCase() === movie.title.toLowerCase());
+          const normMovieTitle = (movie.title || "").toLowerCase().replace(/\[.*?\]|\(.*?\)/g, "").trim();
+          const match = window.MOVIE_CATALOG.find(c => {
+            if (!c.title || !c.tmdbId) return false;
+            const cTitle = c.title.toLowerCase().replace(/\[.*?\]|\(.*?\)/g, "").trim();
+            const yearOk = !movie.year || !c.year || Math.abs(Number(movie.year) - Number(c.year)) <= 1;
+            const typeOk = !movie.mediaType || !c.mediaType || movie.mediaType === c.mediaType;
+            return cTitle === normMovieTitle && yearOk && typeOk;
+          });
           if (match && match.tmdbId) resolvedTmdbId = String(match.tmdbId);
-        }
-        if (!resolvedTmdbId) {
-          resolvedTmdbId = "1399";
         }
       }
 
@@ -1551,25 +1590,31 @@ class MovieshubPlayer {
         "84958", "82856", "71912", "71446", "119051", "70523", "126308", "106379",
         "60574", "44217", "87108", "63351", "83121", "79352", "92783", "120998", "100757"
       ]);
-      const KNOWN_TV_KEYWORDS = [
+      const KNOWN_TV_EXACT = new Set([
         "game of thrones", "got", "house of the dragon", "hotd", "stranger things",
         "severance", "the boys", "breaking bad", "the last of us", "squid game",
-        "loki", "the mandalorian", "witcher", "money heist", "wednesday",
+        "loki", "the mandalorian", "the witcher", "witcher", "money heist", "wednesday",
         "dark", "shogun", "fallout", "peaky blinders", "vikings", "chernobyl",
         "narcos", "mirzapur", "sacred games", "the family man", "farzi", "panchayat"
-      ];
+      ]);
 
-      const isKnownTv = KNOWN_TV_IDS.has(String(resolvedTmdbId)) ||
-        KNOWN_TV_KEYWORDS.some(kw => cleanTitle === kw || cleanTitle.includes(kw) || kw.includes(cleanTitle));
+      const normTitleForTv = cleanTitle.replace(/\(.*?\)/g, " ").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+      const explicitMovie = movie?.mediaType === "movie" && !movie?.isTv;
+      const isKnownTv = !explicitMovie && (
+        KNOWN_TV_IDS.has(String(resolvedTmdbId || "")) ||
+        KNOWN_TV_EXACT.has(normTitleForTv) ||
+        /\b(s\d{1,2}\s*e\d{1,2}|s\d{1,2}|season\s*\d+|web\s*series|tv\s*series)\b/i.test(movie?.title || "")
+      );
 
       const mtype = (
         movie?.mediaType === "tv" ||
         movie?.isTv ||
         isKnownTv ||
-        String(movie?.duration || "").toLowerCase().includes("season") ||
-        String(movie?.duration || "").toLowerCase().includes("episode") ||
-        String(movie?.duration || "").toLowerCase().includes("series") ||
-        String(movie?.title || "").toLowerCase().includes("season")
+        (!explicitMovie && (
+          String(movie?.duration || "").toLowerCase().includes("season") ||
+          String(movie?.duration || "").toLowerCase().includes("episode") ||
+          String(movie?.duration || "").toLowerCase().includes("series")
+        ))
       ) ? "tv" : "movie";
 
       if (tabFullMovie) {
@@ -1997,6 +2042,7 @@ class MovieshubPlayer {
       }
 
       const fetchAndPopulateSubtitles = (sNum, eNum) => {
+        if (!resolvedTmdbId) return;
         const subSelect = document.getElementById("wcxSubtitleSelect");
         const inlineSubSelect = document.getElementById("wcxInlineSubtitleSelect");
         const subStatus = document.getElementById("wcxSourceSubStatus");
@@ -2060,7 +2106,7 @@ class MovieshubPlayer {
       };
 
       const fetchAndRenderEpisodes = (sNum) => {
-        if (mtype !== "tv") return;
+        if (mtype !== "tv" || !resolvedTmdbId) return;
         const seasonSelect = document.getElementById("wcxSeasonSelect");
         const epPills = document.getElementById("wcxEpisodePills");
         if (!epPills) return;
@@ -2703,7 +2749,47 @@ class MovieshubPlayer {
         }
       }
 
-      loadServer(this.currentServerIdx, false);
+      const triggerPlaybackWithResolvedId = () => {
+        if (!resolvedTmdbId && !hasMoviesda) {
+          const statusEl = document.getElementById("player-loader-status");
+          if (statusEl) statusEl.textContent = `Resolving exact stream ID for ${movie?.title || "movie"}...`;
+          fetch(`${pfx}/api/resolve_tmdb?title=${encodeURIComponent(movie?.title || cleanTitle)}&year=${encodeURIComponent(movie?.year || "")}&type=${encodeURIComponent(mtype)}&lang=${encodeURIComponent(safeLang)}`)
+            .then(r => r.json())
+            .then(data => {
+              if (data && data.tmdbId) {
+                resolvedTmdbId = String(data.tmdbId);
+                if (movie) movie.tmdbId = Number(data.tmdbId);
+                servers = buildServers(season, episode);
+                loadServer(this.currentServerIdx, false);
+              } else {
+                const subEl = document.getElementById("player-loader-sub");
+                if (statusEl) statusEl.textContent = `No exact TMDB stream match for "${movie?.title || "this title"}"`;
+                if (subEl) subEl.textContent = "Try searching with the release year or switch to another available server.";
+              }
+            })
+            .catch(() => {
+              const statusEl2 = document.getElementById("player-loader-status");
+              if (statusEl2) statusEl2.textContent = `Could not resolve stream ID for "${movie?.title || "this title"}"`;
+            });
+          return;
+        }
+        if (!resolvedTmdbId && hasMoviesda) {
+          loadServer(this.currentServerIdx, false);
+          fetch(`${pfx}/api/resolve_tmdb?title=${encodeURIComponent(movie?.title || cleanTitle)}&year=${encodeURIComponent(movie?.year || "")}&type=${encodeURIComponent(mtype)}&lang=${encodeURIComponent(safeLang)}`)
+            .then(r => r.json())
+            .then(data => {
+              if (data && data.tmdbId) {
+                resolvedTmdbId = String(data.tmdbId);
+                if (movie) movie.tmdbId = Number(data.tmdbId);
+                servers = buildServers(season, episode);
+              }
+            })
+            .catch(() => {});
+          return;
+        }
+        loadServer(this.currentServerIdx, false);
+      };
+      triggerPlaybackWithResolvedId();
 
       if (window.showToast) window.showToast("Streaming Full Movie • Ultra HD");
     } else {

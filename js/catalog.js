@@ -385,7 +385,8 @@ const MOVIE_CATALOG = [
     director: "Director",
     overview: "In 1986 Madras, a timid eight-year-old boy accidentally traps a feared gangster inside a deserted school toilet.",
     isTrending: true,
-    trendingRank: 1
+    trendingRank: 1,
+    moviesdaFileId: "102943"
   },
   {
     id: "jailer2-tamil-2026",
@@ -415,7 +416,7 @@ const MOVIE_CATALOG = [
   },
   {
     id: "cold-call-tamil-2026",
-    tmdbId: 103140,
+    tmdbId: 1773328,
     mediaType: "movie",
     title: "Cold Call",
     nativeTitle: "கோல்ட் கால்",
@@ -437,7 +438,8 @@ const MOVIE_CATALOG = [
     director: "Director",
     overview: "A high-stakes comedy thriller centering on an unexpected cold call.",
     isTrending: true,
-    trendingRank: 3
+    trendingRank: 3,
+    moviesdaFileId: "103140"
   },
   {
     id: "the-dark-heaven-tamil-2026",
@@ -467,7 +469,7 @@ const MOVIE_CATALOG = [
   },
   {
     id: "anakapalli-tamil-2026",
-    tmdbId: 103147,
+    tmdbId: 1690876,
     mediaType: "movie",
     title: "Anakapalli",
     nativeTitle: "அனகாபள்ளி",
@@ -489,7 +491,8 @@ const MOVIE_CATALOG = [
     director: "Director",
     overview: "Set in Anakapalli, a gripping drama following power struggles, loyalty and courage.",
     isTrending: true,
-    trendingRank: 5
+    trendingRank: 5,
+    moviesdaFileId: "103147"
   },
 
   // ==========================================

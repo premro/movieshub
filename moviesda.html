@@ -153,14 +153,16 @@
 
     function resolveFileId(title, fallback) {
       if (!title) return fallback || null;
-      const clean = (title || "").toLowerCase().trim();
+      const clean = (title || "").toLowerCase().replace(/\[.*?\]|\(.*?\)/g, " ").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
       if (MOVIESDA_VERIFIED_MAP[clean]) return MOVIESDA_VERIFIED_MAP[clean];
-      const padded = " " + clean.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim() + " ";
+      const stripped = clean.replace(/\b(19\d{2}|20[0-2]\d|tamil|telugu|hindi|malayalam|kannada|english|dubbed|multi|audio|movie|movies|web|series|hq|predvd|pre|dvd|hd|uhd|4k|1080p|720p|480p|360p|rip|hdrip|webrip|bluray|hdts|cam|original|orginal|v2|v3|proper|full|esub|print)\b/g, " ").replace(/\s+/g, " ").trim();
+      if (stripped && MOVIESDA_VERIFIED_MAP[stripped]) return MOVIESDA_VERIFIED_MAP[stripped];
+      const padded = " " + stripped + " ";
       const sortedKeys = Object.keys(MOVIESDA_VERIFIED_MAP).sort((a, b) => b.length - a.length);
       for (const k of sortedKeys) {
         if (k.length < 3) continue;
         const paddedKey = " " + k.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim() + " ";
-        if (padded.includes(paddedKey)) {
+        if (padded === paddedKey) {
           return MOVIESDA_VERIFIED_MAP[k];
         }
       }
@@ -168,21 +170,25 @@
     }
 
     const params = new URLSearchParams(window.location.search);
-    const tmId = params.get("id") || "1515692";
+    const tmId = params.get("id") || "";
     const mtype = params.get("type") || "movie";
-    const title = params.get("title") || "Baththa";
-    const year = params.get("year") || "2026";
-    const fileId = params.get("file_id") || resolveFileId(title, "103147");
+    const title = params.get("title") || "Movie";
+    const year = params.get("year") || "";
+    const fileId = params.get("file_id") || resolveFileId(title, null);
 
-    document.getElementById("dispTitle").textContent = `${title} (${year})`;
+    document.getElementById("dispTitle").textContent = `${title}${year ? " (" + year + ")" : ""}`;
     const apiPfxEarly = window.location.pathname.includes("/server/movieshub_api")
       ? "/server/movieshub_api"
       : "";
-    const downloadUrl = `${apiPfxEarly}/api/download?file_id=${fileId}&title=${encodeURIComponent(title)}&year=${year}`;
+    const downloadUrl = fileId
+      ? `${apiPfxEarly}/api/download?file_id=${fileId}&id=${encodeURIComponent(tmId)}&title=${encodeURIComponent(title)}&year=${year}`
+      : `${apiPfxEarly}/api/download?id=${encodeURIComponent(tmId)}&title=${encodeURIComponent(title)}&year=${year}`;
     const topDlBtn = document.getElementById("topDlBtn");
     topDlBtn.href = downloadUrl;
 
-    const embedUrl = `${apiPfxEarly}/stream/moviesda/embed?file_id=${encodeURIComponent(fileId)}`;
+    const embedUrl = fileId
+      ? `${apiPfxEarly}/stream/moviesda/embed?file_id=${encodeURIComponent(fileId)}&tm_id=${encodeURIComponent(tmId)}&type=${encodeURIComponent(mtype)}`
+      : `${apiPfxEarly}/stream/moviesda/embed?tm_id=${encodeURIComponent(tmId)}&type=${encodeURIComponent(mtype)}`;
     const embedFrame = document.getElementById("embedFrame");
     const nativeVideo = document.getElementById("nativeVideo");
     const embedWrap = document.getElementById("embedWrap");
@@ -208,22 +214,30 @@
       ? "/server/movieshub_api"
       : "";
 
-    fetch(`${apiPfx}/api/moviesda_stream?file_id=${fileId}`)
-      .then(r => r.json())
-      .then(data => {
-        if (data && data.streamUrl) {
-          nativeVideo.src = data.streamUrl;
-          nativeVideo.style.display = "block";
-          embedWrap.style.display = "none";
-          nativeLoaded = true;
-          nativeVideo.play().catch(() => {});
-        } else {
+    if (fileId) {
+      fetch(`${apiPfx}/api/moviesda_stream?file_id=${encodeURIComponent(fileId)}`)
+        .then(r => r.json())
+        .then(data => {
+          if (data && data.streamUrl) {
+            nativeVideo.src = data.streamUrl;
+            nativeVideo.style.display = "block";
+            embedWrap.style.display = "none";
+            nativeLoaded = true;
+            nativeVideo.play().catch(() => {});
+          } else {
+            loadEmbedFallback();
+          }
+        })
+        .catch(() => {
           loadEmbedFallback();
-        }
-      })
-      .catch(() => {
-        loadEmbedFallback();
-      });
+        });
+    } else if (tmId) {
+      embedWrap.style.display = "block";
+      nativeVideo.style.display = "none";
+      embedFrame.src = fallbackStream;
+    } else {
+      loadEmbedFallback();
+    }
 
     function loadEmbedFallback() {
       if (nativeLoaded) return;

@@ -56,8 +56,8 @@ KNOWN_TMDB_MAP = {
     "singham again": 1014214,
     "kadaikutty singam": 498821,
     "anniyan": 19978,
-    "ghajini": 19975,
-    "ghajini tamil": 19975,
+    "ghajini": 69636,
+    "ghajini tamil": 69636,
     "ghajini hindi": 14070,
     "sivaji": 24049,
     "sivaji: the boss": 24049,
@@ -70,11 +70,11 @@ KNOWN_TMDB_MAP = {
     "thuppakki": 143010,
     "enthiran": 148284,
     "robot": 148284,
-    "2.0": 345915,
-    "kabali": 354859,
-    "kaala": 457837,
-    "petta": 554230,
-    "darbar": 592834,
+    "2.0": 373449,
+    "kabali": 366080,
+    "kaala": 459008,
+    "petta": 534993,
+    "darbar": 594139,
     "baahubali": 256040,
     "baahubali: the beginning": 256040,
     "baahubali the beginning": 256040,
@@ -92,43 +92,43 @@ KNOWN_TMDB_MAP = {
     "pushpa": 690957,
     "pushpa: the rise": 690957,
     "pushpa the rise": 690957,
-    "pushpa 2": 1011985,
-    "pushpa 2: the rule": 1011985,
-    "pushpa 2 the rule": 1011985,
+    "pushpa 2": 857598,
+    "pushpa 2: the rule": 857598,
+    "pushpa 2 the rule": 857598,
     "varisu": 835017,
-    "beast": 849509,
+    "beast": 800383,
     "vettaiyan": 1093966,
     "raayan": 1136418,
     "demonte colony 2": 979250,
-    "lubber pandhu": 1182047,
-    "meiyazhagan": 1171178,
+    "lubber pandhu": 1097000,
+    "meiyazhagan": 1136423,
     "madha gaja raja": 280951,
-    "soorarai pottru": 653594,
-    "jai bhim": 870932,
-    "asuran": 598442,
-    "kaithi": 630566,
-    "doctor": 671039,
-    "don": 791977,
-    "ayalaan": 533514,
-    "captain miller": 1000676,
-    "vaathi": 915822,
-    "siruthai": 60938,
-    "ayan": 19973,
-    "paiyaa": 38686,
-    "ko": 62837,
-    "aaranya kaandam": 64303,
-    "super deluxe": 570775,
-    "pariyerum perumal": 538858,
-    "karnan": 672647,
-    "viduthalai": 859348,
-    "viduthalai part 1": 859348,
-    "jigarthanda doublex": 1058694,
-    "chithha": 1171541,
-    "irugapatru": 1182333,
-    "por thozhil": 1124578,
-    "good night": 1121965,
-    "dada": 1073866,
-    "love today": 1039690,
+    "soorarai pottru": 595228,
+    "jai bhim": 855400,
+    "asuran": 576928,
+    "kaithi": 587030,
+    "doctor": 673692,
+    "don": 895033,
+    "ayalaan": 755388,
+    "captain miller": 962074,
+    "vaathi": 918864,
+    "siruthai": 63448,
+    "ayan": 20049,
+    "paiyaa": 39523,
+    "ko": 63654,
+    "aaranya kaandam": 119123,
+    "super deluxe": 432011,
+    "pariyerum perumal": 462718,
+    "karnan": 680652,
+    "viduthalai": 786345,
+    "viduthalai part 1": 786345,
+    "jigarthanda doublex": 1007074,
+    "chithha": 1115253,
+    "irugapatru": 1074673,
+    "por thozhil": 1115239,
+    "good night": 1090969,
+    "dada": 965979,
+    "love today": 1032627,
     "om: operation mole": 1384528,
     "o.m: operation mole": 1384528,
     "om operation mole": 1384528,
@@ -136,8 +136,8 @@ KNOWN_TMDB_MAP = {
     "meesaya murukku": 424336,
     "meesaya murukku 2": 1538457,
     "immortal": 1505305,
-    "cold call": 126743,
-    "anakapalli": 123090,
+    "cold call": 1773328,
+    "anakapalli": 1690876,
     "baththa": 1515692,
     "the dark heaven": 1618200,
     "dorothy": 1578079,
@@ -181,24 +181,30 @@ KNOWN_TMDB_MAP = {
     "the boys": 76479
 }
 
+KNOWN_TMDB_NORM_MAP = {
+    re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", re.sub(r"\[.*?\]|\(.*?\)", " ", k.lower()))).strip(): v
+    for k, v in KNOWN_TMDB_MAP.items()
+}
+
 def find_known_tmdb_id(title):
     if not title:
         return None
-    norm = re.sub(r"\[.*?\]|\(.*?\)", "", str(title)).lower()
+    raw_str = str(title).lower()
+    brackets = [re.sub(r"[^a-z0-9\s]", " ", (a or b)).strip() for a, b in re.findall(r"\[(.*?)\]|\((.*?)\)", raw_str)]
+    norm = re.sub(r"\[.*?\]|\(.*?\)", " ", raw_str)
     norm = re.sub(r"[^a-z0-9\s]", " ", norm)
     norm = re.sub(r"\s+", " ", norm).strip()
-    if norm in KNOWN_TMDB_MAP:
-        return KNOWN_TMDB_MAP[norm]
-    
-    padded = f" {norm} "
-    sorted_keys = sorted(KNOWN_TMDB_MAP.keys(), key=len, reverse=True)
-    for k in sorted_keys:
-        if len(k) < 3:
-            continue
-        clean_key = re.sub(r'[^a-z0-9\s]', ' ', k).strip()
-        padded_key = f" {clean_key} "
-        if padded_key in padded:
-            return KNOWN_TMDB_MAP[k]
+    if not norm:
+        return None
+    for b in brackets:
+        if re.match(r"^(tamil|hindi|telugu|malayalam|kannada|english)$", b) and f"{norm} {b}" in KNOWN_TMDB_NORM_MAP:
+            return KNOWN_TMDB_NORM_MAP[f"{norm} {b}"]
+    if norm in KNOWN_TMDB_NORM_MAP:
+        return KNOWN_TMDB_NORM_MAP[norm]
+    stripped = re.sub(r"\b(19\d{2}|20[0-2]\d|tamil|hindi|telugu|malayalam|kannada|english|dubbed|multi|audio|movie|movies|full|original|orginal|hd|uhd|4k|1080p|720p|480p|360p|hq|predvd|pre|dvd|hdts|hdrip|web|dl|webrip|bluray|brrip|cam|tc|v2|v3|proper|uncut|extended|esub|hc|print)\b", " ", norm)
+    stripped = re.sub(r"\s+", " ", stripped).strip()
+    if stripped and stripped in KNOWN_TMDB_NORM_MAP:
+        return KNOWN_TMDB_NORM_MAP[stripped]
     return None
 
 def fetch_tmdb_api(endpoint, params=None):

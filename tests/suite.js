@@ -700,6 +700,72 @@ assert(curApi.includes("/stream/netmirror/embed") && curFunc.includes("/stream/n
   assert(stylesCssFinal.includes(".genre-pills-bar") && stylesCssFinal.includes(".imdb-icon") && stylesCssFinal.includes(".btn-cine-download"), "Modern UI styles present in css/styles.css");
   assert(curIndexHtml.includes("v=20261202_mh"), "index.html cache-busting query string updated to v=20261202_mh");
 
+  // 31. Regression Tests: Doctor Strange / Homonym Routing & Exact TMDB Resolution
+  console.log("\n31. Testing Exact TMDB/Moviesda Resolution & Zero Random Movie Fallbacks...");
+  assert(apiMod.findKnownTmdbId("Doctor Strange") === null, "findKnownTmdbId does not hijack 'Doctor Strange' with 'Doctor'");
+  assert(apiMod.findKnownTmdbId("Doctor Strange in the Multiverse of Madness") === null, "findKnownTmdbId does not hijack 'Doctor Strange in the Multiverse of Madness'");
+  assert(apiMod.findKnownTmdbId("Doctor Who") === null, "findKnownTmdbId does not hijack 'Doctor Who'");
+  assert(apiMod.findKnownTmdbId("Heart of the Beast") === null, "findKnownTmdbId does not hijack 'Heart of the Beast' with 'Beast'");
+  assert(apiMod.findKnownTmdbId("Don't Trouble the Trouble") === null, "findKnownTmdbId does not hijack 'Don\\'t Trouble the Trouble' with 'Don'");
+  assert(apiMod.findKnownTmdbId("The Wild Robot") === null, "findKnownTmdbId does not hijack 'The Wild Robot'");
+  assert(apiMod.findKnownTmdbId("Doctor") === 673692, "findKnownTmdbId resolves Tamil movie 'Doctor' to verified TMDB 673692");
+  assert(apiMod.findKnownTmdbId("Ghajini [Hindi]") === 14070, "findKnownTmdbId resolves 'Ghajini [Hindi]' to 14070");
+  assert(apiMod.findKnownTmdbId("Ghajini [Tamil]") === 69636, "findKnownTmdbId resolves 'Ghajini [Tamil]' to 69636");
+  assert(apiMod.findKnownTmdbId("OM: Operation Mole (2026) HQ PreDVD (v2) 1080p") === 1384528, "findKnownTmdbId strips release tags for 'OM: Operation Mole'");
+  assert(apiMod.findKnownTmdbId("Pushpa 2") === 857598, "findKnownTmdbId resolves 'Pushpa 2' to 857598");
+  assert(apiMod.findKnownTmdbId("Lubber Pandhu") === 1097000, "findKnownTmdbId resolves 'Lubber Pandhu' to 1097000");
+  assert(apiMod.findKnownTmdbId("Meiyazhagan") === 1136423, "findKnownTmdbId resolves 'Meiyazhagan' to 1136423");
+  assert(apiMod.findKnownTmdbId("Baththa") === 1515692, "findKnownTmdbId resolves 'Baththa' to 1515692");
+  assert(apiMod.findKnownTmdbId("Anakapalli") === 1690876, "findKnownTmdbId resolves 'Anakapalli' to 1690876");
+  assert(apiMod.findKnownTmdbId("Cold Call") === 1773328, "findKnownTmdbId resolves 'Cold Call' to 1773328");
+
+  assert(apiMod.getVerifiedMoviesdaFileId("Doctor Strange", 284052) === null, "getVerifiedMoviesdaFileId returns null for Hollywood 'Doctor Strange' (284052)");
+  assert(apiMod.getVerifiedMoviesdaFileId("Doctor Strange in the Multiverse of Madness", 453395) === null, "getVerifiedMoviesdaFileId returns null for 'Doctor Strange in the Multiverse of Madness' (453395)");
+  assert(apiMod.getVerifiedMoviesdaFileId("Beast", 760741) === null, "getVerifiedMoviesdaFileId blocks Tamil 'Beast' fileId for Hollywood 'Beast' (760741)");
+  assert(apiMod.getVerifiedMoviesdaFileId("Doctor", 673692) === "73806", "getVerifiedMoviesdaFileId resolves Tamil 'Doctor' (673692) to 73806");
+  assert(apiMod.getVerifiedMoviesdaFileId("Baththa", 1515692) === "102943", "getVerifiedMoviesdaFileId resolves 'Baththa' to 102943");
+  assert(apiMod.getVerifiedMoviesdaFileId("Anakapalli", 1690876) === "103147", "getVerifiedMoviesdaFileId resolves 'Anakapalli' to 103147");
+  assert(apiMod.getVerifiedMoviesdaFileId("Cold Call", 1773328) === "103140", "getVerifiedMoviesdaFileId resolves 'Cold Call' to 103140");
+
+  for (const badId of ["725201", "998844", "1075794", "1011985", "1034587", "1528659", "1531720"]) {
+    assert(!apiMod.MOVIESDA_TMDB_MAP || !apiMod.MOVIESDA_TMDB_MAP[badId], `MOVIESDA_TMDB_MAP excludes corrupted ID ${badId}`);
+  }
+
+  let dsDlLocation = "";
+  await testHandler({ url: "/api/download?id=284052&title=Doctor%20Strange", headers: { host: "localhost" } }, {
+    setHeader() {},
+    writeHead(_status, headers) {
+      if (headers && headers.Location) dsDlLocation = headers.Location;
+    },
+    end() {}
+  });
+  assert(dsDlLocation && !dsDlLocation.includes("73806") && !dsDlLocation.includes("fastbytes"), "/api/download for Doctor Strange (284052) does not redirect to Tamil 'Doctor' (73806)");
+
+  assert(curApi.includes("'/api/resolve_tmdb'") && curFunc.includes("'/api/resolve_tmdb'"), "/api/resolve_tmdb route synced across api/index.js and functions/movieshub_api/index.js");
+  assert(!curApi.includes('qUrl.searchParams.get("file_id") || "103147"') && !curFunc.includes('qUrl.searchParams.get("file_id") || "103147"'), "/stream/moviesda/embed does not default missing file_id to Anakapalli (103147)");
+
+  assert(!curPlayer.includes('|| "1399"'), "player.js no longer falls back to TMDB 1399 (Game of Thrones)");
+  assert(curPlayer.includes("isMoviesdaUploadId") && curPlayer.includes("triggerPlaybackWithResolvedId"), "player.js guards Moviesda upload IDs and resolves missing TMDB IDs via /api/resolve_tmdb");
+  assert(curPlayer.includes("KNOWN_TV_EXACT") && !curPlayer.includes("kw.includes(cleanTitle)"), "player.js uses KNOWN_TV_EXACT without loose substring TV coercion");
+  assert(!curAppText.includes('tmdbId: "927342"') && !curAppText.includes("|| '927342'"), "app.js DOM fallback no longer defaults unknown cards to 927342 (Amaran)");
+  assert(!curMoviesdaHtml.includes("fileId = resolveFileId(title, tmId) || '103147'"), "moviesda.html does not default unrelated titles to Anakapalli (103147)");
+  assert(curSearchText.includes("isUploadId") && curSearchText.includes("tmdb:${mType}:${m.tmdbId}"), "search.js namespaces canonical dedup keys by mediaType and rejects upload IDs");
+
+  const leakedUploadSet = new Set(["102943", "103140", "103142", "103143", "103144", "103145", "103146", "103147", "103148", "103149", "103150", "103152", "103153", "103155", "103156", "103157", "103158", "103160", "103250", "103260"]);
+  for (const relCache of ["../dashboard_cache.json", "../api/dashboard_cache.json", "../functions/movieshub_api/dashboard_cache.json"]) {
+    const cacheObj = JSON.parse(fs.readFileSync(path.join(__dirname, relCache), "utf8"));
+    let leakedCount = 0;
+    for (const val of Object.values(cacheObj)) {
+      if (Array.isArray(val)) {
+        for (const item of val) {
+          if (item && item.tmdbId && leakedUploadSet.has(String(item.tmdbId))) leakedCount++;
+        }
+      }
+    }
+    assert(leakedCount === 0, `${relCache} contains 0 leaked Moviesda upload IDs in tmdbId`);
+  }
+  assert(!serverPyCode.includes("671039") && !serverPyCode.includes("1011985") && !serverPyCode.includes("padded_key in padded"), "server.py KNOWN_TMDB_MAP and find_known_tmdb_id fixed without substring hijacking");
+
   console.log(`\n========================================`);
   console.log(`TOTAL TESTS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
   console.log(`========================================\n`);
