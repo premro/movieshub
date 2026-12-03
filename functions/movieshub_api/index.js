@@ -241,16 +241,106 @@ let lastDashboardSyncTime = 0;
 let isSyncingDashboard = false;
 let syncDashboardPromise = null;
 let cachedDashboard = null;
-const DASHBOARD_SYNC_VERSION = 3;
+const DASHBOARD_SYNC_VERSION = 2;
+const creditsCache = new Map();
+const CREDITS_TTL_MS = 24 * 60 * 60 * 1000;
+const UNRELEASED_BLOCK_KEYS = new Set(['avengersdoomsday', 'dunepartthree', 'king2026']);
+
+function isReleasedItem(item, todayStr = new Date().toISOString().slice(0, 10)) {
+  if (!item) return false;
+  const statusStr = String(item.status || '').trim();
+  if (/^(planned|in production|post production|rumored)$/i.test(statusStr)) {
+    return false;
+  }
+  const titleNorm = String(item.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (titleNorm === 'avengersdoomsday' || titleNorm === 'dunepartthree' || (titleNorm === 'king' && Number(item.year || 2026) >= 2026)) {
+    return false;
+  }
+  const rd = String(item.releaseDate || item.release_date || item.first_air_date || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rd)) {
+    if (rd > todayStr) return false;
+  } else if (/^\d{4}$/.test(rd)) {
+    if (Number(rd) > Number(todayStr.slice(0, 4))) return false;
+  }
+  if (item.year && Number(item.year) > Number(todayStr.slice(0, 4))) {
+    return false;
+  }
+  return true;
+}
+
+async function resolveMovieCredits(tmdbId, mediaType = 'movie') {
+  const cleanId = String(tmdbId || '').replace(/[^0-9]/g, '');
+  const mtype = mediaType === 'tv' ? 'tv' : 'movie';
+  if (!cleanId) return { status: 'error', cast: [], director: '', genres: [] };
+  const cacheKey = `${mtype}:${cleanId}`;
+  const cached = creditsCache.get(cacheKey);
+  if (cached && (Date.now() - cached.ts < CREDITS_TTL_MS)) {
+    return cached.data;
+  }
+  try {
+    const details = await fetchTmdbApi(`/${mtype}/${cleanId}`, { append_to_response: 'credits' });
+    if (!details || (!details.id && !details.title && !details.name)) {
+      return { status: 'not_found', tmdbId: Number(cleanId), type: mtype, cast: [], director: '', genres: [] };
+    }
+    const rawCrew = (details.credits && Array.isArray(details.credits.crew)) ? details.credits.crew : [];
+    const rawCast = (details.credits && Array.isArray(details.credits.cast)) ? details.credits.cast : [];
+    const dirObj = rawCrew.find(c => c && c.job === 'Director');
+    const createdBy = Array.isArray(details.created_by) && details.created_by[0] ? details.created_by[0].name : '';
+    const director = (dirObj && dirObj.name) || createdBy || '';
+    const cast = rawCast.slice(0, 14).map(c => ({
+      id: c.id || null,
+      name: c.name || c.original_name || '',
+      character: c.character || '',
+      profile: c.profile_path ? `https://image.tmdb.org/t/p/w185${c.profile_path}` : null
+    })).filter(c => c.name);
+    const runtimeVal = details.runtime || (Array.isArray(details.episode_run_time) && details.episode_run_time[0]) || null;
+    const out = {
+      status: 'ok',
+      tmdbId: Number(cleanId),
+      type: mtype,
+      title: details.title || details.name || '',
+      tagline: details.tagline || '',
+      overview: details.overview || '',
+      releaseDate: details.release_date || details.first_air_date || '',
+      runtime: runtimeVal,
+      rating: details.vote_average ? Math.round(Number(details.vote_average) * 10) / 10 : null,
+      genres: Array.isArray(details.genres) ? details.genres.map(g => g.name).filter(Boolean) : [],
+      poster: details.poster_path ? `https://image.tmdb.org/t/p/w500${details.poster_path}` : null,
+      backdrop: details.backdrop_path ? `https://image.tmdb.org/t/p/w1280${details.backdrop_path}` : null,
+      director,
+      cast
+    };
+    creditsCache.set(cacheKey, { ts: Date.now(), data: out });
+    return out;
+  } catch (e) {
+    return { status: 'error', tmdbId: Number(cleanId), type: mtype, cast: [], director: '', genres: [] };
+  }
+}
 function getCacheFilePath() {
   const candidatePaths = [
-    '/tmp/dashboard_cache.json',
     path.join(__dirname, 'dashboard_cache.json'),
     path.join(__dirname, '..', 'dashboard_cache.json'),
     path.join(process.cwd(), 'dashboard_cache.json'),
     path.join(process.cwd(), 'api', 'dashboard_cache.json'),
-    path.join(process.cwd(), 'Movieshub', 'dashboard_cache.json')
+    path.join(process.cwd(), 'Movieshub', 'dashboard_cache.json'),
+    '/tmp/dashboard_cache.json'
   ];
+  let bestPath = null;
+  let bestSynced = -1;
+  for (const p of candidatePaths) {
+    try {
+      if (!fs.existsSync(p)) continue;
+      const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+      if (!parsed || typeof parsed !== 'object') continue;
+      if (parsed.sync_version !== DASHBOARD_SYNC_VERSION) continue;
+      const ts = Number(parsed.last_synced || 0);
+      if (!bestPath || ts > bestSynced) {
+        bestPath = p;
+        bestSynced = ts;
+      }
+    } catch (e) {}
+  }
+  if (bestPath) return bestPath;
   for (const p of candidatePaths) {
     if (fs.existsSync(p)) return p;
   }
@@ -604,7 +694,9 @@ async function syncImdbDailyReleases() {
         if (Array.isArray(item.genres) && item.genres.length > 0) {
           norm.genres = item.genres.slice(0, 3);
         }
-        out.push(categorizeMovie(norm));
+        if (isReleasedItem(norm)) {
+          out.push(categorizeMovie(norm));
+        }
       } catch (e) {}
     }));
   } catch (e) {}
@@ -778,6 +870,20 @@ const KNOWN_TMDB_MAP = {
   "operation mole": 1384528,
   "meesaya murukku": 424336,
   "meesaya murukku 2": 1538457,
+  "angelina": 602437,
+  "ramayana": 656908,
+  "im game": 1250502,
+  "the grandmaster": 1735058,
+  "nooru kodi vaanavil": 926867,
+  "7 star boys": 1819399,
+  "all pass": 1786905,
+  "garividi lakshmi": 1555847,
+  "happy journey": 1772904,
+  "mayookha": 1620668,
+  "anomie": 1309121,
+  "sathyavan savithiri": 1540824,
+  "dilwali diwali": 1810711,
+  "angamaly diaries": 442000,
   "immortal": 1505305,
   "cold call": 1773328,
   "anakapalli": 1690876,
@@ -1040,7 +1146,7 @@ async function syncDashboardCatalog(force = false) {
 
     const seenIds = new Set();
     const addMovie = (m, arr = null) => {
-      if (!m || !m.title) return;
+      if (!m || !m.title || !isReleasedItem(m, todayStr)) return;
       if (arr && Array.isArray(arr)) arr.push(m);
       if (!seenIds.has(m.tmdbId)) {
         seenIds.add(m.tmdbId);
@@ -1048,7 +1154,7 @@ async function syncDashboardCatalog(force = false) {
       }
     };
 
-    // Parallel multi-language discovery: fetches 2026 & 2025 for all major languages + Now Playing + Daily Trending + Weekly Trending + Shows + Anime
+    // Parallel multi-language discovery: fetches 2026 & 2025 for all major languages + Now Playing + Daily Trending + Weekly Trending + Shows + Anime (released only)
     const [
       npRes,
       dayTrRes,
@@ -1071,19 +1177,19 @@ async function syncDashboardCatalog(force = false) {
       fetchTmdbApi('/movie/now_playing', { page: 1 }),
       fetchTmdbApi('/trending/movie/day', { page: 1 }),
       fetchTmdbApi('/trending/movie/week', { page: 1 }),
-      fetchTmdbApi('/discover/movie', { with_original_language: 'ta', primary_release_year: 2026, sort_by: 'popularity.desc' }),
+      fetchTmdbApi('/discover/movie', { with_original_language: 'ta', primary_release_year: 2026, 'primary_release_date.lte': todayStr, sort_by: 'popularity.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'ta', primary_release_year: 2025, sort_by: 'popularity.desc' }),
-      fetchTmdbApi('/discover/movie', { with_original_language: 'en', primary_release_year: 2026, sort_by: 'popularity.desc' }),
+      fetchTmdbApi('/discover/movie', { with_original_language: 'en', primary_release_year: 2026, 'primary_release_date.lte': todayStr, sort_by: 'popularity.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'en', primary_release_year: 2025, sort_by: 'popularity.desc' }),
-      fetchTmdbApi('/discover/movie', { with_original_language: 'hi', primary_release_year: 2026, sort_by: 'popularity.desc' }),
+      fetchTmdbApi('/discover/movie', { with_original_language: 'hi', primary_release_year: 2026, 'primary_release_date.lte': todayStr, sort_by: 'popularity.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'hi', primary_release_year: 2025, sort_by: 'popularity.desc' }),
-      fetchTmdbApi('/discover/movie', { with_original_language: 'te', primary_release_year: 2026, sort_by: 'popularity.desc' }),
+      fetchTmdbApi('/discover/movie', { with_original_language: 'te', primary_release_year: 2026, 'primary_release_date.lte': todayStr, sort_by: 'popularity.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'te', primary_release_year: 2025, sort_by: 'popularity.desc' }),
-      fetchTmdbApi('/discover/movie', { with_original_language: 'ml', primary_release_year: 2026, sort_by: 'popularity.desc' }),
+      fetchTmdbApi('/discover/movie', { with_original_language: 'ml', primary_release_year: 2026, 'primary_release_date.lte': todayStr, sort_by: 'popularity.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'ml', primary_release_year: 2025, sort_by: 'popularity.desc' }),
       fetchTmdbApi('/trending/tv/week', { page: 1 }),
       fetchTmdbApi('/tv/popular', { page: 1 }),
-      fetchTmdbApi('/discover/tv', { with_original_language: 'ja', with_genres: '16', sort_by: 'popularity.desc', page: 1 }),
+      fetchTmdbApi('/discover/tv', { with_original_language: 'ja', with_genres: '16', 'first_air_date.lte': todayStr, sort_by: 'popularity.desc', page: 1 }),
       syncImdbDailyReleases()
     ]);
 
@@ -1140,7 +1246,8 @@ async function syncDashboardCatalog(force = false) {
     if (dayTrRes.status === 'fulfilled' && dayTrRes.value && Array.isArray(dayTrRes.value.results)) {
       const dayTrendingList = dayTrRes.value.results
         .filter(m => m.backdrop_path || m.poster_path)
-        .map(normalizeMovie);
+        .map(normalizeMovie)
+        .filter(m => isReleasedItem(m, todayStr));
       updated.hero = dayTrendingList.slice(0, 10);
       dayTrendingList.forEach(m => {
         addMovie(m, updated.trending);
@@ -1385,6 +1492,7 @@ async function syncDashboardCatalog(force = false) {
     // Retain catalog movies from previous cachedDashboard so nothing is lost, and propagate live quality upgrades
     if (cachedDashboard && Array.isArray(cachedDashboard.all)) {
       cachedDashboard.all.forEach(m => {
+        if (!isReleasedItem(m, todayStr)) return;
         const mNorm = (m.title || "").toLowerCase().replace(/[^a-z0-9]/g, "");
         const cloned = { ...m };
         // Sanitize away leaked Moviesda upload IDs stored in tmdbId
@@ -1437,11 +1545,12 @@ async function syncDashboardCatalog(force = false) {
         language: "Tamil",
         languageBadge: "Tamil",
         year: 2026,
+        releaseDate: "2026-11-05",
         rating: "NEW",
         moviesdaFileId: "103234",
         isTheatrePrint: true,
-        poster: "https://moviezda.me/uploads/shots/103234-ramayana-2026-original-720p-hd.jpg",
-        backdrop: "https://moviezda.me/uploads/shots/103234-ramayana-2026-original-720p-hd.jpg",
+        poster: "https://image.tmdb.org/t/p/w500/vBQ7wks68OhJKlb3RnXSl2yXBXK.jpg",
+        backdrop: "https://image.tmdb.org/t/p/w1280/prbMZ3DPf8taS6JYQd6igPnm2mA.jpg",
         overview: "Ramayana (2026) - Latest Kollywood theatrical release on Moviesda with multi-server streaming.",
         qualities: ["1080p HD", "720p HD", "Theatre Print"]
       });
@@ -1739,15 +1848,15 @@ async function syncDashboardCatalog(force = false) {
       } catch (e) {}
     }));
 
-    // Enforce verified posters for all movies
+    // Enforce verified posters & released-only filter for all movies
     const sanitizeMovieImages = (m) => {
       if (!m || !m.title) return;
       const k = m.title.toLowerCase().trim();
       if (KNOWN_VERIFIED_POSTERS[k]) {
-        if (!m.poster || m.poster.includes("moviezda") || m.poster.includes("moviesda") || m.poster.includes("/api/poster")) {
+        if (!m.poster || m.poster.includes("moviezda") || m.poster.includes("moviesda") || m.poster.includes("/api/poster") || m.poster.includes("pacdn") || m.poster.includes("assets/posters")) {
           m.poster = KNOWN_VERIFIED_POSTERS[k].poster;
           m.backdrop = KNOWN_VERIFIED_POSTERS[k].backdrop;
-          if (KNOWN_VERIFIED_POSTERS[k].tmdbId && (!m.tmdbId || m.tmdbId < 10000)) m.tmdbId = KNOWN_VERIFIED_POSTERS[k].tmdbId;
+          if (KNOWN_VERIFIED_POSTERS[k].tmdbId && (!m.tmdbId || m.tmdbId < 10000 || k === "angelina")) m.tmdbId = KNOWN_VERIFIED_POSTERS[k].tmdbId;
         }
       }
       categorizeMovie(m);
@@ -1761,19 +1870,19 @@ async function syncDashboardCatalog(force = false) {
     updated.shows.forEach(sanitizeMovieImages);
     updated.anime.forEach(sanitizeMovieImages);
 
-    // Zero movie duplication guarantee across every section
-    updated.all = dedupeCatalogArray(updated.all);
-    updated.hero = dedupeCatalogArray(updated.hero);
-    updated.hero_slides = dedupeCatalogArray(updated.hero_slides);
-    updated.latest_six = dedupeCatalogArray(updated.latest_six).slice(0, 6);
-    updated.latest = dedupeCatalogArray(updated.latest);
-    updated.trending = dedupeCatalogArray(updated.trending);
-    updated.tamil_2026 = dedupeCatalogArray(updated.tamil_2026);
-    updated.tamil_2025 = dedupeCatalogArray(updated.tamil_2025);
-    updated.shows = dedupeCatalogArray(updated.shows);
-    updated.anime = dedupeCatalogArray(updated.anime);
+    // Zero movie duplication & released-only guarantee across every section
+    updated.all = dedupeCatalogArray(updated.all.filter(m => isReleasedItem(m, todayStr)));
+    updated.hero = dedupeCatalogArray(updated.hero.filter(m => isReleasedItem(m, todayStr)));
+    updated.hero_slides = dedupeCatalogArray(updated.hero_slides.filter(m => isReleasedItem(m, todayStr)));
+    updated.latest_six = dedupeCatalogArray(updated.latest_six.filter(m => isReleasedItem(m, todayStr))).slice(0, 6);
+    updated.latest = dedupeCatalogArray(updated.latest.filter(m => isReleasedItem(m, todayStr)));
+    updated.trending = dedupeCatalogArray(updated.trending.filter(m => isReleasedItem(m, todayStr)));
+    updated.tamil_2026 = dedupeCatalogArray(updated.tamil_2026.filter(m => isReleasedItem(m, todayStr)));
+    updated.tamil_2025 = dedupeCatalogArray(updated.tamil_2025.filter(m => isReleasedItem(m, todayStr)));
+    updated.shows = dedupeCatalogArray(updated.shows.filter(m => isReleasedItem(m, todayStr)));
+    updated.anime = dedupeCatalogArray(updated.anime.filter(m => isReleasedItem(m, todayStr)));
     Object.keys(updated.languages).forEach(lk => {
-      updated.languages[lk] = dedupeCatalogArray(updated.languages[lk]);
+      updated.languages[lk] = dedupeCatalogArray((updated.languages[lk] || []).filter(m => isReleasedItem(m, todayStr)));
     });
 
     updated.imdb_synced_at = now;
@@ -1950,10 +2059,12 @@ async function searchMovies(query, lang = null) {
   }
 
   try {
+    const todayStr = new Date().toISOString().slice(0, 10);
     const tmdbData = await fetchTmdbApi('/search/multi', { query, include_adult: 'false' });
     for (const item of (tmdbData.results || [])) {
       if (!item || item.media_type === 'person') continue;
       const m = normalizeMovie(item);
+      if (!isReleasedItem(m, todayStr)) continue;
       const cleanNormTitle = normalizeLookupTitleKey(cleanSearchTitleForTmdb(m.title));
       const existing = results.find(r => {
         const sameType = (r.mediaType || 'movie') === (m.mediaType || 'movie');
@@ -2007,25 +2118,31 @@ function generateSvgPoster(title, year = '2026', lang = 'Cinema') {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750" viewBox="0 0 500 750">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#14121f"/>
-      <stop offset="60%" stop-color="#0a0910"/>
-      <stop offset="100%" stop-color="#030206"/>
+      <stop offset="0%" stop-color="#1d1929"/>
+      <stop offset="55%" stop-color="#0c0a14"/>
+      <stop offset="100%" stop-color="#08060e"/>
     </linearGradient>
     <linearGradient id="acc" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#e50914"/>
-      <stop offset="100%" stop-color="#990000"/>
+      <stop offset="0%" stop-color="#ffb547"/>
+      <stop offset="100%" stop-color="#ff8a3d"/>
     </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="38%" r="48%">
+      <stop offset="0%" stop-color="#ffb547" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#8b6cff" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#0c0a14" stop-opacity="0"/>
+    </radialGradient>
   </defs>
   <rect width="100%" height="100%" fill="url(#bg)"/>
+  <rect width="100%" height="100%" fill="url(#glow)"/>
   <rect x="0" y="0" width="8" height="750" fill="url(#acc)"/>
-  <circle cx="250" cy="300" r="90" fill="rgba(229,9,20,0.12)"/>
-  <path d="M235 270 L285 300 L235 330 Z" fill="#ffffff"/>
-  <rect x="36" y="520" width="94" height="24" rx="4" fill="#e50914"/>
-  <text x="83" y="536" font-family="-apple-system, sans-serif" font-size="11" font-weight="900" fill="#fff" text-anchor="middle">MOVIESHUB</text>
-  <text x="36" y="580" font-family="-apple-system, sans-serif" font-size="28" font-weight="800" fill="#ffffff">${safeTitle}</text>
-  <text x="36" y="616" font-family="-apple-system, sans-serif" font-size="15" font-weight="600" fill="#9ca3af">${safeLang} • ${year} • 4K ULTRA HD</text>
-  <text x="36" y="644" font-family="-apple-system, sans-serif" font-size="13" fill="#22c55e" font-weight="700">★ 8.8 • DOLBY ATMOS 5.1</text>
-  <text x="36" y="700" font-family="-apple-system, sans-serif" font-size="11" fill="#666" font-weight="600">Created by Prem</text>
+  <path d="M250 220 L268 278 L326 296 L268 314 L250 372 L232 314 L174 296 L232 278 Z" fill="url(#acc)" opacity="0.92"/>
+  <circle cx="315" cy="355" r="14" fill="#8b6cff" opacity="0.9"/>
+  <rect x="36" y="516" width="110" height="26" rx="13" fill="url(#acc)"/>
+  <text x="91" y="533" font-family="Sora, Inter, -apple-system, sans-serif" font-size="11" font-weight="800" fill="#1a1000" text-anchor="middle" letter-spacing="0.8">MOVIESHUB</text>
+  <text x="36" y="582" font-family="Sora, Inter, -apple-system, sans-serif" font-size="28" font-weight="800" fill="#f6f3ff">${safeTitle}</text>
+  <text x="36" y="618" font-family="Inter, -apple-system, sans-serif" font-size="15" font-weight="600" fill="#a59fb8">${safeLang} • ${year} • 4K ULTRA HD</text>
+  <text x="36" y="648" font-family="Inter, -apple-system, sans-serif" font-size="13" fill="#2dd4bf" font-weight="700">★ FEATURED • DOLBY ATMOS 5.1</text>
+  <text x="36" y="704" font-family="Inter, -apple-system, sans-serif" font-size="12" fill="#ffb547" font-weight="600">Created by Prem</text>
 </svg>`;
 }
 
@@ -2386,8 +2503,34 @@ const KNOWN_VERIFIED_POSTERS = {
   "sandakari": { poster: "https://image.tmdb.org/t/p/w500/uAxbv8F1m0J2sYUihklnRQpqge1.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/zHdeIe0REV8FdAalSR75HtWLDql.jpg", tmdbId: 1627516 },
   "pushpaka vimanam": { poster: "https://image.tmdb.org/t/p/w500/jd5vrm1WnNJ1ifTqajKGEJexzzI.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/i5rbYSbN7kvhOnr0u2pxOHusMrv.jpg", tmdbId: 878470 },
   "gandhi talks": { poster: "https://image.tmdb.org/t/p/w500/p4iQT3s97T3gQOLhTj0UplzYMOj.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/4Cqad6ZpWJRhBumGE1QwHs9pVuB.jpg", tmdbId: 786567 },
-  "ramayana": { poster: "https://image.tmdb.org/t/p/w500/7wHBYs8H4F2Wsh8hP6fM8ZlWwXJ.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/4qshTjY0uW1eWz8eB0zXlB8Kx0p.jpg", tmdbId: 656908 },
-  "yezhu kadal yezhu malai": { poster: "https://image.tmdb.org/t/p/w500/wdWQA1IVCYiTTEZMSnWl1tzhBd3.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/iipz8h0FT6pKI29A6DfRunYuLok.jpg", tmdbId: 954445 }
+  "ramayana": { poster: "https://image.tmdb.org/t/p/w500/vBQ7wks68OhJKlb3RnXSl2yXBXK.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/prbMZ3DPf8taS6JYQd6igPnm2mA.jpg", tmdbId: 656908 },
+  "yezhu kadal yezhu malai": { poster: "https://image.tmdb.org/t/p/w500/wdWQA1IVCYiTTEZMSnWl1tzhBd3.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/iipz8h0FT6pKI29A6DfRunYuLok.jpg", tmdbId: 954445 },
+  "meesaya murukku 2": { poster: "https://image.tmdb.org/t/p/w500/r86ozGJdc85H0rWLnqhEBOqajsq.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/8iG6naruSFn4CuSWB01F0JuImCc.jpg", tmdbId: 1538457 },
+  "im game": { poster: "https://image.tmdb.org/t/p/w500/pHek88ShMFFkueZ6GsrfsN0sc2L.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/qBq5WnciKVDc9gaVyP7pKKNeveY.jpg", tmdbId: 1250502 },
+  "the grandmaster": { poster: "https://image.tmdb.org/t/p/w500/nNIs1H0l9R806SDjctrqrfa7a9w.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/7jkY32fe9P7uzYTzw73blp7eg01.jpg", tmdbId: 1735058 },
+  "nooru kodi vaanavil": { poster: "https://image.tmdb.org/t/p/w500/gSJodOp12s5qFU3pO9Cz1sjQSYZ.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/oiFiQY14r8mcqCfNmnaPLBzdbnJ.jpg", tmdbId: 926867 },
+  "7 star boys": { poster: "https://image.tmdb.org/t/p/w500/8Zgs2vSzItEXpBtrpmyxB5M4YUJ.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/pF33Py5zpWnCjp4ahmhgsofpLhZ.jpg", tmdbId: 1819399 },
+  "angelina": { poster: "https://image.tmdb.org/t/p/w500/eEluGkC5pWjIzBxriZFSA5VYYWn.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/eEluGkC5pWjIzBxriZFSA5VYYWn.jpg", tmdbId: 602437 },
+  "all pass": { poster: "https://image.tmdb.org/t/p/w500/sQiLftJQCZPjZuzpn8Xzb5I6tlW.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/tKRDOQrGawdeVws7GT3kiJDsl63.jpg", tmdbId: 1786905 },
+  "cold call": { poster: "https://image.tmdb.org/t/p/w500/nARglbGFgqIwxxlsIZUrJCQI4lp.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/3jl6rEDFk45qCw2gxNiqeo0rZwM.jpg", tmdbId: 1773328 },
+  "anakapalli": { poster: "https://image.tmdb.org/t/p/w500/gwyOrA2t78PT5xrayNRvqZisTpZ.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/tQEWJC6Mnjlltjwgpv8s0BgPOdF.jpg", tmdbId: 1690876 },
+  "angamaly diaries": { poster: "https://image.tmdb.org/t/p/w500/fwxgQakS3vUQIzgJMphQWHxAqr2.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/f789yQcfWfBYTkVzo0ZGTodT40T.jpg", tmdbId: 442000 },
+  "garividi lakshmi": { poster: "https://image.tmdb.org/t/p/w500/qhZ01fVnKZ39zSboOgHWZ648wxa.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/lqE6OluU5yliQRH6bnEsXZT94O7.jpg", tmdbId: 1555847 },
+  "happy journey": { poster: "https://image.tmdb.org/t/p/w500/hN2I3bWNDorwrBaYzr4ocNFVDJP.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/z5LNU5zbxDDTlhEzhubUXPXgio.jpg", tmdbId: 1772904 },
+  "mayookha": { poster: "https://image.tmdb.org/t/p/w500/7DPJPa3IX8jgthqK8sSnENrVzhA.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/qg1rZSV4aIkAlNchhyYIlPsxjtU.jpg", tmdbId: 1620668 },
+  "anomie": { poster: "https://image.tmdb.org/t/p/w500/j0ZLUMdBimCAkblfcaBlrGzzYoq.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/pztQG3jKVQEgf8JZAVKLt885EyG.jpg", tmdbId: 1309121 },
+  "sathyavan savithiri": { poster: "https://image.tmdb.org/t/p/w500/6CTZmOW9YrHxxaYjK56rB8DvefR.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/4bNoP82L9EX7aM78tJYj9T6PPoC.jpg", tmdbId: 1540824 },
+  "dilwali diwali": { poster: "https://image.tmdb.org/t/p/w500/cV31QO65DA6mk4Hd6S7QncVq85T.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/jjq0mxPwmyYVGgpIze98WLRoODI.jpg", tmdbId: 1810711 },
+  "kauriburir the cursed temple": { poster: "https://image.tmdb.org/t/p/w500/7KTHqELZMK3Vl1uD607UFBdSEV4.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/aNssC8DYVDAta9o6n5OtowepKTe.jpg", tmdbId: 341165 },
+  "notebook 90s kadhal flashback": { poster: "https://image.tmdb.org/t/p/w500/a7c1LwcYrRMPe5MF6JY1jP6PC5J.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/o7PjdakHY2bmsUhzzfkZiWXo6zQ.jpg", tmdbId: 339004 },
+  "heart beat": { poster: "https://image.tmdb.org/t/p/w500/aHEr565AkKrwC7Q18u3OEjGavyj.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/t0btQjhAnL0z6I4QYB5KEPyl5Gb.jpg", tmdbId: 248064 },
+  "bigg boss": { poster: "https://image.tmdb.org/t/p/w500/ev0pJtwCG0oeaQHSO2VToMEPyne.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/1Oh6jcDYkjtndtgWw58Afh3qyEt.jpg", tmdbId: 130780 },
+  "aot": { poster: "https://image.tmdb.org/t/p/w500/hTP1DtLGFamjfu8WqjnuQdP1n4i.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/rqbCbjB19amtOtFQbb3K2lgm2zv.jpg", tmdbId: 1429 },
+  "attack on titan": { poster: "https://image.tmdb.org/t/p/w500/hTP1DtLGFamjfu8WqjnuQdP1n4i.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/rqbCbjB19amtOtFQbb3K2lgm2zv.jpg", tmdbId: 1429 },
+  "scene": { poster: "https://image.tmdb.org/t/p/w500/kfc4w3OX8QsFm8f9MPUdmGheNl3.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/zYiUafcGC7JqK01GYbkimBYNaUR.jpg", tmdbId: 1402181 },
+  "jailer 2": { poster: "https://image.tmdb.org/t/p/w500/upwdEyhhYZ7pT2hD535fr2MGfpx.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/m0ks2o59mOAz6WdCybJ5FAUNTOU.jpg", tmdbId: 1234139 },
+  "mookuthi amman 2": { poster: "https://image.tmdb.org/t/p/w500/dNNzsstJeQxnESyH0hZcLGblLMz.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/mxrT9YpOPuLq2PpSehAuCGCqu8r.jpg", tmdbId: 1327835 },
+  "madha gaja raja": { poster: "https://image.tmdb.org/t/p/w500/hrOnr0eIdBI2Zpeh4EMLmWe58XA.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/53lN3qoCbrYcfhKdSKf5POpJYEN.jpg", tmdbId: 280951 }
 };
 
 const MOVIESDA_VERIFIED_MAP = {
@@ -2497,7 +2640,7 @@ const MOVIESDA_TMDB_MAP = {
   1735058: "103308",  // The Grandmaster
   926867: "103286",   // Nooru Kodi Vaanavil
   1819399: "103309",  // 7 Star Boys
-  1338751: "103262",  // Angelina
+  602437: "103262",  // Angelina (2026 Tamil)
   1786905: "103254",  // All Pass
   1618200: "103032",  // The Dark Heaven
   1690876: "103147",  // Anakapalli
@@ -3349,15 +3492,49 @@ module.exports = async (req, res) => {
     const isVersionOutdated = !cachedDashboard || cachedDashboard.sync_version !== DASHBOARD_SYNC_VERSION || !cachedDashboard.moviesda_synced_at;
     const isStale = !cachedDashboard || isDayRollover || isVersionOutdated || (Date.now() - lastDashboardSyncTime >= TWO_HOURS_MS);
     const forceRefresh = u.searchParams.get('refresh') === '1';
-    if (forceRefresh || isStale) {
-      await syncDashboardCatalog(forceRefresh || isStale);
+    if (forceRefresh) {
+      await syncDashboardCatalog(true);
+    } else if (isStale) {
+      if (cachedDashboard && Array.isArray(cachedDashboard.latest_six) && cachedDashboard.latest_six.length > 0) {
+        let syncRaceTimer = null;
+        await Promise.race([
+          syncDashboardCatalog(true),
+          new Promise(resolve => { syncRaceTimer = setTimeout(resolve, 6500); })
+        ]);
+        if (syncRaceTimer) clearTimeout(syncRaceTimer);
+      } else {
+        await syncDashboardCatalog(true);
+      }
+    }
+    let payload = cachedDashboard || { all: [], hero: [], latest_six: [], trending: [], languages: {} };
+    if (payload && Array.isArray(payload.all)) {
+      const filt = (arr) => Array.isArray(arr) ? arr.filter(m => isReleasedItem(m, todayDate)) : arr;
+      const filtLangs = {};
+      if (payload.languages && typeof payload.languages === 'object') {
+        Object.keys(payload.languages).forEach(k => { filtLangs[k] = filt(payload.languages[k]); });
+      }
+      payload = {
+        ...payload,
+        hero: filt(payload.hero),
+        hero_slides: filt(payload.hero_slides),
+        latest_six: filt(payload.latest_six),
+        latest: filt(payload.latest),
+        trending: filt(payload.trending),
+        tamil_2026: filt(payload.tamil_2026),
+        tamil_2025: filt(payload.tamil_2025),
+        tamil_2024: filt(payload.tamil_2024),
+        shows: filt(payload.shows),
+        anime: filt(payload.anime),
+        languages: filtLangs,
+        all: filt(payload.all)
+      };
     }
     res.writeHead(200, {
       'Content-Type': 'application/json',
       'Cache-Control': (forceRefresh || isStale) ? 'no-store, no-cache, must-revalidate' : 'public, max-age=0, s-maxage=60, stale-while-revalidate=300',
       'Access-Control-Allow-Origin': '*'
     });
-    return res.end(JSON.stringify(cachedDashboard || { all: [], hero: [], latest_six: [], trending: [], languages: {} }));
+    return res.end(JSON.stringify(payload));
   }
 
   // 2b. Force Catalog Sync Endpoint (2-Hour Unified Sync: Movies + Shows + Anime + Live TV + Sports + Servers)
@@ -3429,7 +3606,8 @@ module.exports = async (req, res) => {
     const lang = (u.searchParams.get('lang') || 'all').toLowerCase();
     const origLang = LANG_CODE_MAP[lang];
     const page = u.searchParams.get('page') || '1';
-    const params = { sort_by: 'popularity.desc', page };
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const params = { sort_by: 'popularity.desc', 'first_air_date.lte': todayStr, page };
     if (type === 'anime') {
       params.with_genres = '16';
       params.with_original_language = 'ja';
@@ -3446,9 +3624,26 @@ module.exports = async (req, res) => {
         m.category = 'Anime';
       }
       return m;
-    });
+    }).filter(m => isReleasedItem(m, todayStr));
     res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
     return res.end(JSON.stringify({ type, language: lang, page: parseInt(page, 10) || 1, results }));
+  }
+
+  // 2c-3b. TMDB Cast & Crew Details Endpoint
+  if (pathname === '/api/credits') {
+    const tmdbId = String(u.searchParams.get('tmdb_id') || u.searchParams.get('id') || '').replace(/[^0-9]/g, '');
+    const mtype = u.searchParams.get('type') === 'tv' ? 'tv' : 'movie';
+    if (!tmdbId) {
+      res.writeHead(400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      return res.end(JSON.stringify({ status: 'error', error: 'Missing tmdb_id', cast: [], director: '', genres: [] }));
+    }
+    const creditsData = await resolveMovieCredits(tmdbId, mtype);
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+      'Access-Control-Allow-Origin': '*'
+    });
+    return res.end(JSON.stringify(creditsData));
   }
 
   // 2c-4. Watched.cx + TMDB TV Show Season Episodes Resolver
@@ -3646,8 +3841,8 @@ module.exports = async (req, res) => {
       cleanHtml = cleanHtml.replace(/<script[^>]*disable-devtool[^>]*>[\s\S]*?<\/script>/gi, "");
       cleanHtml = cleanHtml.replace(/<script[^>]*>(?:(?!<\/script>)[\s\S])*?disable-devtool[\s\S]*?<\/script>/gi, "");
 
-      // Inject <base> + popup/sandbox-detector/redirect shield + F-key parent fullscreen bridge at start of <head>
-      const shieldHead = `<head>\n<base href="${parsedOrigin}/">\n<script>(function(){window.open=function(){return null;};window.sandDetect=function(){return false;};window.DisableDevtool=function(){};window.adblock=false;document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a'):null;if(a&&a.href&&!a.href.startsWith('#')&&!a.href.includes(location.hostname)){e.preventDefault();e.stopPropagation();}},true);document.addEventListener('keydown',function(e){if(!e||e.ctrlKey||e.metaKey||e.altKey)return;var tag=(e.target&&e.target.tagName)?e.target.tagName.toUpperCase():'';if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')return;if(e.key==='f'||e.key==='F'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);})();</script>`;
+      // Inject <base> + popup/sandbox-detector/redirect shield + F/>/< key parent bridge at start of <head>
+      const shieldHead = `<head>\n<base href="${parsedOrigin}/">\n<script>(function(){window.open=function(){return null;};window.sandDetect=function(){return false;};window.DisableDevtool=function(){};window.adblock=false;document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a'):null;if(a&&a.href&&!a.href.startsWith('#')&&!a.href.includes(location.hostname)){e.preventDefault();e.stopPropagation();}},true);document.addEventListener('keydown',function(e){if(!e||e.ctrlKey||e.metaKey||e.altKey)return;var tag=(e.target&&e.target.tagName)?e.target.tagName.toUpperCase():'';if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')return;if(e.key==='f'||e.key==='F'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}else if(e.key==='>'||e.key==='.'){e.preventDefault();var v=document.querySelector('video');if(v){try{v.currentTime=(v.currentTime||0)+10;}catch(x){}}try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:forward10'},'*');}}catch(err){}}else if(e.key==='<'||e.key===','){e.preventDefault();var v=document.querySelector('video');if(v){try{v.currentTime=Math.max(0,(v.currentTime||0)-10);}catch(x){}}try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:rewind10'},'*');}}catch(err){}}},true);})();</script>`;
       if (/<head>/i.test(cleanHtml)) {
         cleanHtml = cleanHtml.replace(/<head>/i, shieldHead);
       } else {
@@ -3714,19 +3909,21 @@ module.exports = async (req, res) => {
     return res.end(JSON.stringify(trailerData));
   }
 
-  // 4. Latest & Movies by Language (Replicated from Netmirror)
+  // 4. Latest & Movies by Language (Released titles only)
   if (pathname === '/api/latest' || pathname === '/api/movies') {
     const lang = (u.searchParams.get('lang') || 'all').toLowerCase();
     const origLang = LANG_CODE_MAP[lang];
     const page = u.searchParams.get('page') || '1';
+    const todayStr = new Date().toISOString().slice(0, 10);
     const params = {
       sort_by: 'popularity.desc',
       'primary_release_date.gte': '2024-01-01',
+      'primary_release_date.lte': todayStr,
       page: page
     };
     if (origLang) params.with_original_language = origLang;
     const data = await fetchTmdbApi('/discover/movie', params);
-    const results = ((data && data.results) || []).slice(0, 24).map(m => normalizeMovie(m, apiPrefix));
+    const results = ((data && data.results) || []).slice(0, 24).map(m => normalizeMovie(m, apiPrefix)).filter(m => isReleasedItem(m, todayStr));
     res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
     return res.end(JSON.stringify({ language: lang, page: parseInt(page), results }));
   }
@@ -3899,7 +4096,7 @@ module.exports = async (req, res) => {
       : "";
     if (!fileId || fileId === "null" || fileId === "undefined") {
       if (cloudFallbackUrl) {
-        const fallbackStreamHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,iframe{width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;overflow:hidden!important;}</style><script>document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></head><body><iframe src="${cloudFallbackUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe></body></html>`;
+        const fallbackStreamHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,iframe{width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;overflow:hidden!important;}</style><script>document.addEventListener('keydown',function(e){if(!e||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='f'||e.key==='F'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}else if(e.key==='>'||e.key==='.'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:forward10'},'*');}}catch(err){}}else if(e.key==='<'||e.key===','){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:rewind10'},'*');}}catch(err){}}},true);</script></head><body><iframe src="${cloudFallbackUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe></body></html>`;
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "frame-ancestors *;", "Access-Control-Allow-Origin": "*" });
         return res.end(fallbackStreamHtml);
       }
@@ -3919,7 +4116,7 @@ module.exports = async (req, res) => {
 
       if (!html || statusCode >= 400 || (!/<video/i.test(html) && !/<source/i.test(html))) {
         if (cloudFallbackUrl) {
-          const fallbackStreamHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,iframe{width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;overflow:hidden!important;}</style><script>document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></head><body><iframe src="${cloudFallbackUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe></body></html>`;
+          const fallbackStreamHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,iframe{width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;overflow:hidden!important;}</style><script>document.addEventListener('keydown',function(e){if(!e||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='f'||e.key==='F'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}else if(e.key==='>'||e.key==='.'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:forward10'},'*');}}catch(err){}}else if(e.key==='<'||e.key===','){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:rewind10'},'*');}}catch(err){}}},true);</script></head><body><iframe src="${cloudFallbackUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe></body></html>`;
           res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "frame-ancestors *;", "Access-Control-Allow-Origin": "*" });
           return res.end(fallbackStreamHtml);
         }
@@ -3935,7 +4132,7 @@ module.exports = async (req, res) => {
                  .replace(/<script[^>]*>[\s\S]*?(?:aclib|popunder|disable-devtool)[\s\S]*?<\/script>/gi, "")
                  .replace(/<script[^>]*googletagmanager[\s\S]*?<\/script>/gi, "")
                  .replace(/<script[^>]*cloudflareinsights[\s\S]*?<\/script>/gi, "");
-      const moviesdaHead = "<head>\n<base href=\"https://play.onestream.today/stream/page/\">";
+      const moviesdaHead = `<head>\n<base href="https://play.onestream.today/stream/page/">\n<script>document.addEventListener('keydown',function(e){if(!e||e.ctrlKey||e.metaKey||e.altKey)return;var v=document.querySelector('video');if(e.key==='f'||e.key==='F'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}else if(e.key==='>'||e.key==='.'||e.key==='ArrowRight'){e.preventDefault();if(v){try{v.currentTime=(v.currentTime||0)+10;}catch(x){}}try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:forward10'},'*');}}catch(err){}}else if(e.key==='<'||e.key===','||e.key==='ArrowLeft'){e.preventDefault();if(v){try{v.currentTime=Math.max(0,(v.currentTime||0)-10);}catch(x){}}try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:rewind10'},'*');}}catch(err){}}},true);window.addEventListener('message',function(e){if(!e||!e.data)return;var v=document.querySelector('video');if(v&&e.data.type==='player:seek_relative'){try{v.currentTime=Math.max(0,(v.currentTime||0)+(Number(e.data.seconds)||0));}catch(err){}}});</script>`;
       html = /<head>/i.test(html) ? html.replace(/<head>/i, moviesdaHead) : (moviesdaHead + html);
 
       // 3. Inject Watermark-Killer CSS & Floating Download Button
@@ -3957,22 +4154,22 @@ module.exports = async (req, res) => {
     gap: 10px;
   }
   .movieshub-dl-btn {
-    background: #e50914;
-    color: #fff;
+    background: linear-gradient(135deg, #ffb547, #ff8a3d);
+    color: #1a1000;
     padding: 6px 14px;
-    border-radius: 6px;
+    border-radius: 999px;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 800;
     text-decoration: none;
     display: flex;
     align-items: center;
     gap: 6px;
-    box-shadow: 0 4px 12px rgba(229,9,20,0.4);
-    transition: transform 0.15s, background 0.15s;
-    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    box-shadow: 0 4px 16px rgba(255,181,71,0.35);
+    transition: transform 0.15s, filter 0.15s;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
   }
   .movieshub-dl-btn:hover {
-    background: #ff1f2f;
+    filter: brightness(1.08);
     transform: scale(1.04);
   }
 </style>
@@ -4113,6 +4310,24 @@ module.exports = async (req, res) => {
           window.parent.postMessage({ type: 'player:fullscreen_toggle' }, '*');
         }
       } catch (err) {}
+    } else if (e.key === '>' || e.key === '.') {
+      e.preventDefault();
+      var v = document.querySelector('video');
+      if (v) { try { v.currentTime = (v.currentTime || 0) + 10; } catch (x) {} }
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'player:forward10' }, '*');
+        }
+      } catch (err) {}
+    } else if (e.key === '<' || e.key === ',') {
+      e.preventDefault();
+      var v = document.querySelector('video');
+      if (v) { try { v.currentTime = Math.max(0, (v.currentTime || 0) - 10); } catch (x) {} }
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'player:rewind10' }, '*');
+        }
+      } catch (err) {}
     }
   }, true);
   var origHls = window.Hls;
@@ -4197,7 +4412,7 @@ module.exports = async (req, res) => {
     const vidZeeMirrorUrl = isTv
       ? `https://player.vidzee.wtf/embed/tv/${encodeURIComponent(tmId)}/${safeSe}/${safeEp}?server=2`
       : `https://player.vidzee.wtf/embed/movie/${encodeURIComponent(tmId)}?server=2`;
-    const fallbackCleanEmbed = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>html,body{width:100%!important;height:100%!important;margin:0!important;padding:0!important;background:#000!important;overflow:hidden!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}iframe{width:100%!important;height:100%!important;border:0!important;display:block!important;}.s1-bar{position:fixed;top:10px;right:12px;z-index:9999;display:flex;gap:6px;background:rgba(10,10,16,.78);backdrop-filter:blur(10px);padding:4px;border-radius:999px;border:1px solid rgba(255,255,255,.14);opacity:.82;transition:opacity .2s;}.s1-bar:hover{opacity:1;}.s1-btn{background:transparent;color:#d1d5db;border:0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}.s1-btn.active{background:#e50914;color:#fff;}</style><script>document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></head><body><div class="s1-bar"><button class="s1-btn active" onclick="sw(this,'${vidRiftUrl}')">Cloud HD</button><button class="s1-btn" onclick="sw(this,'${vidZeeMirrorUrl}')">Mirror A</button><button class="s1-btn" onclick="sw(this,'${fallbackStreamUrl}')">Mirror B</button></div><iframe id="s1Frame" src="${vidRiftUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe><script>function sw(b,u){document.getElementById('s1Frame').src=u;document.querySelectorAll('.s1-btn').forEach(function(x){x.classList.remove('active');});b.classList.add('active');}</script></body></html>`;
+    const fallbackCleanEmbed = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>html,body{width:100%!important;height:100%!important;margin:0!important;padding:0!important;background:#000!important;overflow:hidden!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}iframe{width:100%!important;height:100%!important;border:0!important;display:block!important;}.s1-bar{position:fixed;top:10px;right:12px;z-index:9999;display:flex;gap:6px;background:rgba(12,10,20,.82);backdrop-filter:blur(10px);padding:4px;border-radius:999px;border:1px solid rgba(255,255,255,.14);opacity:.85;transition:opacity .2s;}.s1-bar:hover{opacity:1;}.s1-btn{background:transparent;color:#d1d5db;border:0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}.s1-btn.active{background:linear-gradient(135deg,#ffb547,#ff8a3d);color:#1a1000;}</style><script>document.addEventListener('keydown',function(e){if(!e||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='f'||e.key==='F'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}else if(e.key==='>'||e.key==='.'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:forward10'},'*');}}catch(err){}}else if(e.key==='<'||e.key===','){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:rewind10'},'*');}}catch(err){}}},true);</script></head><body><div class="s1-bar"><button class="s1-btn active" onclick="sw(this,'${vidRiftUrl}')">Cloud HD</button><button class="s1-btn" onclick="sw(this,'${vidZeeMirrorUrl}')">Mirror A</button><button class="s1-btn" onclick="sw(this,'${fallbackStreamUrl}')">Mirror B</button></div><iframe id="s1Frame" src="${vidRiftUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe><script>function sw(b,u){document.getElementById('s1Frame').src=u;document.querySelectorAll('.s1-btn').forEach(function(x){x.classList.remove('active');});b.classList.add('active');}</script></body></html>`;
 
     try {
       const { buffer, statusCode } = await fetchBuffer(targetUrl, {
@@ -4276,7 +4491,7 @@ module.exports = async (req, res) => {
       ? `https://cinesrc.st/embed/tv/${encodeURIComponent(tmId)}?s=${se}&e=${ep}`
       : `https://cinesrc.st/embed/movie/${encodeURIComponent(tmId)}`;
 
-    const rivoHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>html,body{width:100%!important;height:100%!important;margin:0!important;padding:0!important;background:#000!important;overflow:hidden!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}iframe{width:100%!important;height:100%!important;border:0!important;display:block!important;}.rv-bar{position:fixed;top:10px;right:12px;z-index:9999;display:flex;gap:6px;background:rgba(10,10,16,.78);backdrop-filter:blur(10px);padding:4px;border-radius:999px;border:1px solid rgba(255,255,255,.14);opacity:.82;transition:opacity .2s;}.rv-bar:hover{opacity:1;}.rv-btn{background:transparent;color:#d1d5db;border:0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}.rv-btn.active{background:#e50914;color:#fff;}</style><script>document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></head><body><div class="rv-bar"><button class="rv-btn active" onclick="sw(this,'${vidRiftUrl}')">Rivo Cloud 1</button><button class="rv-btn" onclick="sw(this,'${vidZeeUrl}')">Rivo Cloud 2</button><button class="rv-btn" onclick="sw(this,'${cineSrcUrl}')">Rivo Cloud 3</button></div><iframe id="rvFrame" src="${vidRiftUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe><script>function sw(b,u){document.getElementById('rvFrame').src=u;document.querySelectorAll('.rv-btn').forEach(function(x){x.classList.remove('active');});b.classList.add('active');}</script></body></html>`;
+    const rivoHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>html,body{width:100%!important;height:100%!important;margin:0!important;padding:0!important;background:#000!important;overflow:hidden!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}iframe{width:100%!important;height:100%!important;border:0!important;display:block!important;}.rv-bar{position:fixed;top:10px;right:12px;z-index:9999;display:flex;gap:6px;background:rgba(12,10,20,.82);backdrop-filter:blur(10px);padding:4px;border-radius:999px;border:1px solid rgba(255,255,255,.14);opacity:.85;transition:opacity .2s;}.rv-bar:hover{opacity:1;}.rv-btn{background:transparent;color:#d1d5db;border:0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}.rv-btn.active{background:linear-gradient(135deg,#ffb547,#ff8a3d);color:#1a1000;}</style><script>document.addEventListener('keydown',function(e){if(!e||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='f'||e.key==='F'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}else if(e.key==='>'||e.key==='.'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:forward10'},'*');}}catch(err){}}else if(e.key==='<'||e.key===','){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:rewind10'},'*');}}catch(err){}}},true);</script></head><body><div class="rv-bar"><button class="rv-btn active" onclick="sw(this,'${vidRiftUrl}')">Rivo Cloud 1</button><button class="rv-btn" onclick="sw(this,'${vidZeeUrl}')">Rivo Cloud 2</button><button class="rv-btn" onclick="sw(this,'${cineSrcUrl}')">Rivo Cloud 3</button></div><iframe id="rvFrame" src="${vidRiftUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe><script>function sw(b,u){document.getElementById('rvFrame').src=u;document.querySelectorAll('.rv-btn').forEach(function(x){x.classList.remove('active');});b.classList.add('active');}</script></body></html>`;
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': 'frame-ancestors *;', 'Access-Control-Allow-Origin': '*' });
     return res.end(rivoHtml);
   }
@@ -4334,13 +4549,13 @@ module.exports = async (req, res) => {
             })).filter(s => s.src)
           : [];
 
-        const htmlPlayer = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script><style>html,body{width:100%;height:100%;margin:0;padding:0;background:#000;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;}video{width:100%;height:100%;object-fit:contain;background:#000;}.dhq-bar{position:fixed;top:10px;right:12px;z-index:9999;display:flex;flex-wrap:wrap;gap:6px;background:rgba(10,10,16,.82);backdrop-filter:blur(12px);padding:5px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.15);}.dhq-btn{background:rgba(255,255,255,.08);color:#e5e7eb;border:0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}.dhq-btn.active{background:#e50914;color:#fff;}</style></head><body><div class="dhq-bar" id="dhqBar">${tracks.map((t, i) => `<button class="dhq-btn ${i===0?'active':''}" onclick="pickTrack(${i},this)">🔊 ${t.label.replace(/</g,'&lt;')}</button>`).join('')}<button class="dhq-btn" onclick="openFallback()">☁️ Mirror</button></div><video id="dhqVid" controls autoplay playsinline>${subs.map((s, i) => `<track kind="subtitles" label="${s.label.replace(/"/g,'')}" src="${s.src.replace(/"/g,'')}" ${i===0?'default':''}>`).join('')}</video><script>var tracks=${JSON.stringify(tracks)};var fbUrl=${JSON.stringify(fallbackUrl)};var v=document.getElementById('dhqVid');var hls=null;var curIdx=0;var switchedFb=false;function openFallback(){if(switchedFb)return;switchedFb=true;if(hls){try{hls.destroy();}catch(e){}hls=null;}document.body.innerHTML='<iframe src="'+fbUrl+'" style="width:100%;height:100%;border:0;display:block;" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>';}function loadUrl(u){if(hls){try{hls.destroy();}catch(e){}hls=null;}if(/\\.m3u8/i.test(u)&&window.Hls&&window.Hls.isSupported()){hls=new Hls();hls.on(window.Hls.Events.ERROR,function(e,d){if(d&&d.fatal)nextOrFb();});hls.loadSource(u);hls.attachMedia(v);}else{v.src=u;v.play().catch(function(){});}}function pickTrack(i,b){curIdx=i;var cur=v.currentTime||0;loadUrl(tracks[i].url);v.addEventListener('loadedmetadata',function once(){v.removeEventListener('loadedmetadata',once);try{if(cur>2)v.currentTime=cur;}catch(e){}});document.querySelectorAll('.dhq-btn').forEach(function(x){x.classList.remove('active');});if(b)b.classList.add('active');}function nextOrFb(){if(curIdx+1<tracks.length){var btns=document.querySelectorAll('.dhq-btn');pickTrack(curIdx+1,btns[curIdx+1]);}else{openFallback();}}v.addEventListener('error',nextOrFb);setTimeout(function(){if(!switchedFb&&v.readyState<1)openFallback();},2800);loadUrl(tracks[0].url);window.addEventListener('message',function(e){if(!e||!e.data)return;if(e.data==='stop'||e.data==='pause'){try{v.pause();}catch(er){}}else if(e.data.type==='player:seek_relative'){try{v.currentTime=Math.max(0,(v.currentTime||0)+(Number(e.data.seconds)||0));}catch(err){}}});document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></body></html>`;
+        const htmlPlayer = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script><style>html,body{width:100%;height:100%;margin:0;padding:0;background:#000;overflow:hidden;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;}video{width:100%;height:100%;object-fit:contain;background:#000;}.dhq-bar{position:fixed;top:10px;right:12px;z-index:9999;display:flex;flex-wrap:wrap;gap:6px;background:rgba(12,10,20,.82);backdrop-filter:blur(12px);padding:5px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.15);}.dhq-btn{background:rgba(255,255,255,.08);color:#e5e7eb;border:0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}.dhq-btn.active{background:linear-gradient(135deg,#ffb547,#ff8a3d);color:#1a1000;}</style></head><body><div class="dhq-bar" id="dhqBar">${tracks.map((t, i) => `<button class="dhq-btn ${i===0?'active':''}" onclick="pickTrack(${i},this)">🔊 ${t.label.replace(/</g,'&lt;')}</button>`).join('')}<button class="dhq-btn" onclick="openFallback()">☁️ Mirror</button></div><video id="dhqVid" controls autoplay playsinline>${subs.map((s, i) => `<track kind="subtitles" label="${s.label.replace(/"/g,'')}" src="${s.src.replace(/"/g,'')}" ${i===0?'default':''}>`).join('')}</video><script>var tracks=${JSON.stringify(tracks)};var fbUrl=${JSON.stringify(fallbackUrl)};var v=document.getElementById('dhqVid');var hls=null;var curIdx=0;var switchedFb=false;function openFallback(){if(switchedFb)return;switchedFb=true;if(hls){try{hls.destroy();}catch(e){}hls=null;}document.body.innerHTML='<iframe src="'+fbUrl+'" style="width:100%;height:100%;border:0;display:block;" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>';}function loadUrl(u){if(hls){try{hls.destroy();}catch(e){}hls=null;}if(/\\.m3u8/i.test(u)&&window.Hls&&window.Hls.isSupported()){hls=new Hls();hls.on(window.Hls.Events.ERROR,function(e,d){if(d&&d.fatal)nextOrFb();});hls.loadSource(u);hls.attachMedia(v);}else{v.src=u;v.play().catch(function(){});}}function pickTrack(i,b){curIdx=i;var cur=v.currentTime||0;loadUrl(tracks[i].url);v.addEventListener('loadedmetadata',function once(){v.removeEventListener('loadedmetadata',once);try{if(cur>2)v.currentTime=cur;}catch(e){}});document.querySelectorAll('.dhq-btn').forEach(function(x){x.classList.remove('active');});if(b)b.classList.add('active');}function nextOrFb(){if(curIdx+1<tracks.length){var btns=document.querySelectorAll('.dhq-btn');pickTrack(curIdx+1,btns[curIdx+1]);}else{openFallback();}}v.addEventListener('error',nextOrFb);setTimeout(function(){if(!switchedFb&&v.readyState<1)openFallback();},2800);loadUrl(tracks[0].url);window.addEventListener('message',function(e){if(!e||!e.data)return;if(e.data==='stop'||e.data==='pause'){try{v.pause();}catch(er){}}else if(e.data.type==='player:seek_relative'){try{v.currentTime=Math.max(0,(v.currentTime||0)+(Number(e.data.seconds)||0));}catch(err){}}});document.addEventListener('keydown',function(e){if(!e||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='f'||e.key==='F'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}else if(e.key==='>'||e.key==='.'||e.key==='ArrowRight'){e.preventDefault();try{v.currentTime=(v.currentTime||0)+10;}catch(x){}}else if(e.key==='<'||e.key===','||e.key==='ArrowLeft'){e.preventDefault();try{v.currentTime=Math.max(0,(v.currentTime||0)-10);}catch(x){}}},true);</script></body></html>`;
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': 'frame-ancestors *;', 'Access-Control-Allow-Origin': '*' });
         return res.end(htmlPlayer);
       }
     } catch (e) {}
 
-    const fallbackHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,iframe{width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;overflow:hidden!important;}</style><script>document.addEventListener('keydown',function(e){if(e&&(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}},true);</script></head><body><iframe src="${fallbackUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe></body></html>`;
+    const fallbackHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,iframe{width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;overflow:hidden!important;}</style><script>document.addEventListener('keydown',function(e){if(!e||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='f'||e.key==='F'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:fullscreen_toggle'},'*');}}catch(err){}}else if(e.key==='>'||e.key==='.'){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:forward10'},'*');}}catch(err){}}else if(e.key==='<'||e.key===','){e.preventDefault();try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'player:rewind10'},'*');}}catch(err){}}},true);</script></head><body><iframe src="${fallbackUrl}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen webkitallowfullscreen="true" mozallowfullscreen="true" referrerpolicy="no-referrer"></iframe></body></html>`;
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': 'frame-ancestors *;', 'Access-Control-Allow-Origin': '*' });
     return res.end(fallbackHtml);
   }
@@ -4773,3 +4988,5 @@ module.exports.dedupeCatalogArray = dedupeCatalogArray;
 module.exports.categorizeMovie = categorizeMovie;
 module.exports.syncImdbDailyReleases = syncImdbDailyReleases;
 module.exports.resolveImdbMeta = resolveImdbMeta;
+module.exports.isReleasedItem = isReleasedItem;
+module.exports.resolveMovieCredits = resolveMovieCredits;

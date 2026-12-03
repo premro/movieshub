@@ -116,7 +116,7 @@ const MOVIESDA_TMDB_MAP = {
   1735058: "103308",  // The Grandmaster
   926867: "103286",   // Nooru Kodi Vaanavil
   1819399: "103309",  // 7 Star Boys
-  1338751: "103262",  // Angelina
+  602437: "103262",  // Angelina
   1786905: "103254",  // All Pass
   1618200: "103032",  // The Dark Heaven
   1690876: "103147",  // Anakapalli
@@ -248,16 +248,16 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
       backdrop-filter: blur(8px);
       transition: background 0.15s, transform 0.15s;
     }
-    .corner-btn:hover { background: #e50914; transform: scale(1.04); }
-    .dolby-corner-btn { border-color: rgba(34, 211, 238, 0.45); }
-    .dolby-corner-btn:hover { background: rgba(34, 211, 238, 0.25); border-color: #22d3ee; }
+    .corner-btn:hover { background: #ffb547; color: #1a1000; transform: scale(1.04); }
+    .dolby-corner-btn { border-color: rgba(45, 212, 191, 0.45); }
+    .dolby-corner-btn:hover { background: rgba(45, 212, 191, 0.25); border-color: #2dd4bf; color: #fff; }
     .atmos-dot {
       display: inline-block;
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: #22d3ee;
-      box-shadow: 0 0 8px #22d3ee;
+      background: #2dd4bf;
+      box-shadow: 0 0 8px #2dd4bf;
       animation: pulse 1.8s infinite;
     }
     @keyframes pulse {
@@ -269,9 +269,9 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
 </head>
 <body>
   <div class="m-frame-box" id="frameBox">
-    <div id="mLoader" style="position:absolute;inset:0;background:#050508;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:50;">
-      <div style="width:42px;height:42px;border:3.5px solid rgba(255,255,255,0.15);border-top-color:#e50914;border-radius:50%;animation:spin 0.8s linear infinite;"></div>
-      <div id="mLoaderText" style="margin-top:14px;font-size:13px;color:#22c55e;font-weight:700;letter-spacing:0.3px;">Connecting to Moviesda ${year ? year + ' ' : ''}HD Stream...</div>
+    <div id="mLoader" style="position:absolute;inset:0;background:#0c0a14;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:50;">
+      <div style="width:42px;height:42px;border:3.5px solid rgba(255,255,255,0.15);border-top-color:#ffb547;border-radius:50%;animation:spin 0.8s linear infinite;"></div>
+      <div id="mLoaderText" style="margin-top:14px;font-size:13px;color:#2dd4bf;font-weight:700;letter-spacing:0.3px;">Connecting to Moviesda ${year ? year + ' ' : ''}HD Stream...</div>
       <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
     </div>
     <div class="top-corner-bar">
@@ -279,13 +279,13 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
         <span class="atmos-dot"></span>
         <span id="srcdocDolbyText">Dolby Atmos: 3D ON</span>
       </button>
-      <button class="corner-btn" id="srcdocRewindBtn" onclick="doSkip(-10)" title="Rewind 10 Seconds (←)">
+      <button class="corner-btn" id="srcdocRewindBtn" onclick="doSkip(-10)" title="Rewind 10 Seconds (< or ←)">
         <span>⏪ 10s</span>
       </button>
-      <button class="corner-btn" id="srcdocForwardBtn" onclick="doSkip(10)" title="Forward 10 Seconds (→)">
+      <button class="corner-btn" id="srcdocForwardBtn" onclick="doSkip(10)" title="Forward 10 Seconds (> or →)">
         <span>⏩ 10s</span>
       </button>
-      <button class="corner-btn" id="srcdocFsBtn" onclick="toggleLocalFs()">
+      <button class="corner-btn" id="srcdocFsBtn" onclick="toggleLocalFs()" title="Fullscreen (F)">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
         <span>Fullscreen</span>
       </button>
@@ -505,7 +505,7 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
               var unBtn = document.createElement("button");
               unBtn.id = "unmuteNoticeBtn";
               unBtn.innerHTML = "🔊 Click to Unmute Audio";
-              unBtn.style.cssText = "position:absolute;bottom:80px;left:50%;transform:translateX(-50%);z-index:999;background:#e50914;color:#fff;padding:10px 22px;border-radius:30px;border:none;font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 4px 20px rgba(0,0,0,0.6);";
+              unBtn.style.cssText = "position:absolute;bottom:80px;left:50%;transform:translateX(-50%);z-index:999;background:#ffb547;color:#1a1000;padding:10px 22px;border-radius:30px;border:none;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 4px 20px rgba(0,0,0,0.6);";
               unBtn.onclick = function() {
                 nv.muted = false;
                 nv.volume = 1.0;
@@ -588,12 +588,12 @@ function generateMoviesdaPlayerSrcdoc(tmId, mtype, title, lang, year, customFile
     });
 
     window.addEventListener("keydown", function(e) {
-      if (e.key === "ArrowRight") {
+      if (e.key === "ArrowRight" || e.key === ">" || e.key === ".") {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
         doSkip(10);
-      } else if (e.key === "ArrowLeft") {
+      } else if (e.key === "ArrowLeft" || e.key === "<" || e.key === ",") {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -807,11 +807,11 @@ class MovieshubPlayer {
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" id="ctrl-play-icon"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                 </button>
                 
-                <button class="ctrl-btn" id="ctrl-rewind-btn" title="Rewind 10s (←)">
+                <button class="ctrl-btn" id="ctrl-rewind-btn" title="Rewind 10s (< or ←)">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/><text x="12" y="16" font-size="8" text-anchor="middle" fill="#fff" font-weight="bold">10</text></svg>
                 </button>
 
-                <button class="ctrl-btn" id="ctrl-forward-btn" title="Forward 10s (→)">
+                <button class="ctrl-btn" id="ctrl-forward-btn" title="Forward 10s (> or →)">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"/><text x="12" y="16" font-size="8" text-anchor="middle" fill="#fff" font-weight="bold">10</text></svg>
                 </button>
 
@@ -1258,14 +1258,14 @@ class MovieshubPlayer {
         return;
       }
 
-      if (e.key === "ArrowRight") {
+      if (e.key === "ArrowRight" || e.key === ">" || e.key === ".") {
         e.preventDefault();
         e.stopPropagation();
         skipForward10();
         return;
       }
 
-      if (e.key === "ArrowLeft") {
+      if (e.key === "ArrowLeft" || e.key === "<" || e.key === ",") {
         e.preventDefault();
         e.stopPropagation();
         skipRewind10();
@@ -1303,6 +1303,10 @@ class MovieshubPlayer {
       if (!e.data || typeof e.data !== "object") return;
       if (e.data.type === "player:fullscreen_toggle") {
         toggleFullscreen();
+      } else if (e.data.type === "player:forward10") {
+        skipForward10();
+      } else if (e.data.type === "player:rewind10") {
+        skipRewind10();
       } else if (e.data.type === "player:escape") {
         if (document.fullscreenElement || document.webkitFullscreenElement) {
           if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
@@ -1914,34 +1918,23 @@ class MovieshubPlayer {
               </div>
             </div>
 
-            <!-- Watched.cx Floating Source Popover -->
-            <div class="wcx-source-menu hidden" id="wcxSourceMenu">
-              <div class="wcx-source-menu-header">
-                <span>&lsaquo; Watched.cx Sources</span>
-                <span class="wcx-source-sub-tag" id="wcxSourceSubStatus">Subtitles Ready</span>
+            <!-- In-Player Cast & Crew Drawer -->
+            <div class="player-cast-panel hidden" id="playerCastPanel">
+              <div class="player-servers-drawer-head">
+                <div class="drawer-head-title">
+                  <span class="drawer-live-dot" style="background:var(--violet);"></span>
+                  <span>${safeTitle} • Cast &amp; Crew</span>
+                </div>
+                <button type="button" class="drawer-close-btn" id="closeCastPanelBtn" title="Close Cast Details">✕</button>
               </div>
-              <div class="wcx-source-list" id="wcxSourceList">
-                ${servers[0].subSources.map(src => `
-                  <button type="button" class="wcx-source-item ${src.id === activeWcxSourceId ? "active" : ""}" data-wcx-id="${src.id}">
-                    <span class="wcx-dot ${src.status}"></span>
-                    <span class="wcx-flag">${src.flag}</span>
-                    <span class="wcx-name">${src.name}</span>
-                    <span class="wcx-check">${src.id === activeWcxSourceId ? "✓" : ""}</span>
-                  </button>
-                `).join("")}
+              <div class="player-cast-meta" id="playerCastMeta">
+                <span>${movie?.language || "Cinema"} • ${movie?.year || 2026}</span>
+                ${movie?.director ? `<span>• Directed by <strong>${movie.director}</strong></span>` : ""}
               </div>
-              <div class="wcx-source-subs-wrap" id="wcxSubtitlesBox">
-                <div class="wcx-source-subs-title">Subtitles (watched.cx)</div>
-                <select id="wcxSubtitleSelect" class="wcx-sub-select">
-                  <option value="">Loading live subtitles...</option>
-                </select>
+              <div class="player-cast-grid" id="playerCastGrid">
+                <span style="color:#a59fb8;font-size:12.5px;">Loading cast details...</span>
               </div>
             </div>
-
-            <button type="button" class="wcx-source-fab" id="wcxSourceFabBtn" title="Switch Watched.cx Sub-Sources & Subtitles">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-              <span id="wcxSourceFabLabel">Phoenix (4K)</span>
-            </button>
           </div>
 
           <!-- Always-Visible Watched.cx Sub-Source & Quick Controls Dock -->
@@ -1988,11 +1981,14 @@ class MovieshubPlayer {
               <button type="button" id="srvScrollRightBtn" class="srv-scroll-arrow" title="Scroll servers right">›</button>
             </div>
             <div class="player-server-right">
-              <button id="streamRewind10Btn" class="stream-seek-btn" title="Rewind 10s across all servers (←)">
+              <button id="streamRewind10Btn" class="stream-seek-btn" title="Rewind 10s across all servers (< or ←)">
                 <span>⏪ 10s</span>
               </button>
-              <button id="streamForward10Btn" class="stream-seek-btn" title="Forward 10s across all servers (→)">
+              <button id="streamForward10Btn" class="stream-seek-btn" title="Forward 10s across all servers (> or →)">
                 <span>⏩ 10s</span>
+              </button>
+              <button id="playerCastBtn" class="player-cast-btn" title="View Cast &amp; Crew Details">
+                <span>🎭 Cast</span>
               </button>
               <button id="quickTamilAudioBtn" class="quick-tamil-btn" title="Play Tamil Dubbed Audio">
                 <span>🔊 Tamil Dubbed</span>
@@ -2015,9 +2011,9 @@ class MovieshubPlayer {
                 <span>Fullscreen</span>
               </button>
               <div class="stream-live-tag">
-                <span style="color:#22c55e;font-size:11px;font-weight:700;">● Active</span>
-                <span style="color:#888;">|</span>
-                <span style="color:${(movie?.isTheatrePrint || (movie?.qualities && movie.qualities.some(q => q.toLowerCase().includes("theatre") || q.toLowerCase().includes("pre-hd"))) || (cleanTitle.includes("meesaya murukku 2"))) ? "#f59e0b" : "#e50914"};font-weight:700;font-size:11px;">
+                <span style="color:#2dd4bf;font-size:11px;font-weight:700;">● Active</span>
+                <span style="color:#6b6385;">|</span>
+                <span style="color:${(movie?.isTheatrePrint || (movie?.qualities && movie.qualities.some(q => q.toLowerCase().includes("theatre") || q.toLowerCase().includes("pre-hd"))) || (cleanTitle.includes("meesaya murukku 2"))) ? "#ffb547" : "#2dd4bf"};font-weight:700;font-size:11px;">
                   ${(movie?.isTheatrePrint || (movie?.qualities && movie.qualities.some(q => q.toLowerCase().includes("theatre") || q.toLowerCase().includes("pre-hd"))) || (cleanTitle.includes("meesaya murukku 2"))) ? "Pre-HD (Theatre)" : "4K UHD"}
                 </span>
               </div>
@@ -2026,27 +2022,55 @@ class MovieshubPlayer {
         `;
       }
 
-      const wcxFabBtn = document.getElementById("wcxSourceFabBtn");
-      const wcxMenu = document.getElementById("wcxSourceMenu");
-      const wcxFabLabel = document.getElementById("wcxSourceFabLabel");
-      if (wcxFabBtn && wcxMenu) {
-        wcxFabBtn.addEventListener("click", (e) => {
+      const castBtn = document.getElementById("playerCastBtn");
+      const castPanel = document.getElementById("playerCastPanel");
+      const closeCastBtn = document.getElementById("closeCastPanelBtn");
+      const castGrid = document.getElementById("playerCastGrid");
+      const castMeta = document.getElementById("playerCastMeta");
+      const renderPlayerCast = () => {
+        if (!castGrid) return;
+        const app = window.movieshubApp;
+        if (app && typeof app.renderModalCastGridHtml === "function") {
+          castGrid.innerHTML = app.renderModalCastGridHtml(movie, false);
+        } else if (Array.isArray(movie?.cast) && movie.cast.length > 0) {
+          castGrid.innerHTML = movie.cast.slice(0, 12).map(c => {
+            const name = typeof c === "string" ? c : (c.name || "");
+            const role = typeof c === "object" ? (c.character || "") : "";
+            return `<div class="cast-card"><div class="cast-avatar-fallback">${(name[0] || "A").toUpperCase()}</div><div class="cast-info"><div class="cast-name">${name}</div><div class="cast-role">${role || "Cast"}</div></div></div>`;
+          }).join("");
+        } else {
+          castGrid.innerHTML = `<span style="color:#a59fb8;font-size:12.5px;">Cast details unavailable for this title.</span>`;
+        }
+        if (castMeta) {
+          castMeta.innerHTML = `<span>${movie?.language || "Cinema"} • ${movie?.year || 2026}</span>${movie?.director ? `<span>• Directed by <strong style="color:#fff;">${movie.director}</strong></span>` : ""}${movie?.duration ? `<span>• ${movie.duration}</span>` : ""}`;
+        }
+      };
+      if (castBtn && castPanel) {
+        castBtn.addEventListener("click", (e) => {
           e.stopPropagation();
-          wcxMenu.classList.toggle("hidden");
-        });
-        document.addEventListener("click", (e) => {
-          if (!wcxMenu.classList.contains("hidden") && !wcxMenu.contains(e.target) && !wcxFabBtn.contains(e.target)) {
-            wcxMenu.classList.add("hidden");
+          const serversDrawer = document.getElementById("playerServersDrawer");
+          if (serversDrawer) serversDrawer.classList.add("hidden");
+          const isHidden = castPanel.classList.toggle("hidden");
+          castBtn.classList.toggle("active", !isHidden);
+          if (!isHidden) {
+            renderPlayerCast();
+            if (window.movieshubApp && typeof window.movieshubApp.fetchMovieCredits === "function") {
+              window.movieshubApp.fetchMovieCredits(movie).then(() => renderPlayerCast());
+            }
           }
+        });
+      }
+      if (closeCastBtn && castPanel) {
+        closeCastBtn.addEventListener("click", () => {
+          castPanel.classList.add("hidden");
+          if (castBtn) castBtn.classList.remove("active");
         });
       }
 
       const fetchAndPopulateSubtitles = (sNum, eNum) => {
         if (!resolvedTmdbId) return;
-        const subSelect = document.getElementById("wcxSubtitleSelect");
         const inlineSubSelect = document.getElementById("wcxInlineSubtitleSelect");
-        const subStatus = document.getElementById("wcxSourceSubStatus");
-        if (!subSelect && !inlineSubSelect) return;
+        if (!inlineSubSelect) return;
         fetch(`${pfx}/api/subtitles?tmdb_id=${encodeURIComponent(resolvedTmdbId)}&type=${mtype}&season=${sNum}&episode=${eNum}`)
           .then(r => r.json())
           .then(data => {
@@ -2055,18 +2079,13 @@ class MovieshubPlayer {
               ? `<option value="">CC • Embedded Subtitles</option>`
               : `<option value="">CC • Subtitles (${subs.length} Ready)</option>` +
                 subs.map(s => `<option value="${s.url}">${s.lang}</option>`).join("");
-            if (subSelect) subSelect.innerHTML = optsHtml;
-            if (inlineSubSelect) inlineSubSelect.innerHTML = optsHtml;
-            if (subStatus) subStatus.textContent = subs.length === 0 ? "Embedded CC" : `${subs.length} Subtitles`;
+            inlineSubSelect.innerHTML = optsHtml;
           })
-          .catch(() => {
-            if (subStatus) subStatus.textContent = "Embedded CC";
-          });
+          .catch(() => {});
       };
       fetchAndPopulateSubtitles(season, episode);
 
       const bindWcxSourceClicks = (curLoadServer) => {
-        const listEl = document.getElementById("wcxSourceList");
         const inlineChipsEl = document.getElementById("wcxInlineChips");
         const selectWcxSub = (wId) => {
           const wSrv = servers[0];
@@ -2075,29 +2094,14 @@ class MovieshubPlayer {
           activeWcxSourceId = wId;
           wSrv.url = foundSrc.url;
           wSrv.badge = foundSrc.name;
-          if (listEl) {
-            listEl.querySelectorAll(".wcx-source-item").forEach(item => {
-              const active = item.dataset.wcxId === wId;
-              item.classList.toggle("active", active);
-              const chk = item.querySelector(".wcx-check");
-              if (chk) chk.textContent = active ? "✓" : "";
-            });
-          }
           if (inlineChipsEl) {
             inlineChipsEl.querySelectorAll(".wcx-inline-chip").forEach(chip => {
               chip.classList.toggle("active", chip.dataset.wcxId === wId);
             });
           }
-          if (wcxFabLabel) wcxFabLabel.textContent = foundSrc.name;
-          if (wcxMenu) wcxMenu.classList.add("hidden");
           curLoadServer(0, false);
           if (window.showToast) window.showToast(`Watched.cx • ${foundSrc.name}`);
         };
-        if (listEl) {
-          listEl.querySelectorAll(".wcx-source-item").forEach(btn => {
-            btn.addEventListener("click", () => selectWcxSub(btn.dataset.wcxId));
-          });
-        }
         if (inlineChipsEl) {
           inlineChipsEl.querySelectorAll(".wcx-inline-chip").forEach(btn => {
             btn.addEventListener("click", () => selectWcxSub(btn.dataset.wcxId));
@@ -2379,10 +2383,6 @@ class MovieshubPlayer {
           const cIdx = parseInt(c.dataset.idx, 10);
           c.classList.toggle("active", cIdx === idx);
         });
-        const wcxFabBtnEl = document.getElementById("wcxSourceFabBtn");
-        if (wcxFabBtnEl) {
-          wcxFabBtnEl.style.opacity = srv.id === "wcx" ? "1" : "0.78";
-        }
 
         const statusEl = document.getElementById("player-loader-status");
         if (statusEl) {
@@ -2563,16 +2563,11 @@ class MovieshubPlayer {
       };
 
       bindWcxSourceClicks(loadServer);
-      const wcxSubSelect = document.getElementById("wcxSubtitleSelect");
       const wcxInlineSubSelect = document.getElementById("wcxInlineSubtitleSelect");
       const applySubtitleSelection = (sourceEl) => {
         const subUrl = sourceEl.value;
         const subLabel = sourceEl.options[sourceEl.selectedIndex]?.textContent || "Subtitles";
-        const subStatus = document.getElementById("wcxSourceSubStatus");
-        if (wcxSubSelect && sourceEl !== wcxSubSelect) wcxSubSelect.value = subUrl;
-        if (wcxInlineSubSelect && sourceEl !== wcxInlineSubSelect) wcxInlineSubSelect.value = subUrl;
         if (subUrl) {
-          if (subStatus) subStatus.textContent = subLabel;
           const curIframe = document.getElementById("player-stream-iframe");
           try {
             if (curIframe && curIframe.contentWindow) {
@@ -2580,11 +2575,8 @@ class MovieshubPlayer {
             }
           } catch (e) {}
           if (window.showToast) window.showToast(`Subtitles loaded: ${subLabel}`);
-        } else {
-          if (subStatus) subStatus.textContent = "Embedded CC";
         }
       };
-      if (wcxSubSelect) wcxSubSelect.addEventListener("change", () => applySubtitleSelection(wcxSubSelect));
       if (wcxInlineSubSelect) wcxInlineSubSelect.addEventListener("change", () => applySubtitleSelection(wcxInlineSubSelect));
 
       setTimeout(hidePreloader, 600);
@@ -2970,12 +2962,12 @@ class MovieshubPlayer {
           trailerWrap.innerHTML = `
             <div style="width: 100%; height: 100%; position: relative; background: #0b0b0f; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; padding: 24px;">
               <iframe id="player-trailer-iframe" src="https://www.youtube.com/embed/${TRAILER_MAP['leo-tamil']}?autoplay=0" style="display:none;"></iframe>
-              <div style="width: 64px; height: 64px; border-radius: 50%; background: rgba(229,9,20,0.15); display: flex; align-items: center; justify-content: center; margin-bottom: 16px;">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="#e50914"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <div style="width: 64px; height: 64px; border-radius: 50%; background: rgba(255,181,71,0.16); display: flex; align-items: center; justify-content: center; margin-bottom: 16px;">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="#ffb547"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               </div>
               <h3 style="font-size: 20px; font-weight: 800; margin: 0 0 8px 0; color: #fff;">${curMovie.title || 'Official'} Trailer</h3>
-              <p style="font-size: 13px; color: #9ca3af; margin: 0 0 20px 0; max-width: 420px; line-height: 1.5;">Watch official studio trailer directly on YouTube.</p>
-              <a href="${searchUrl}" target="_blank" rel="noopener noreferrer" style="background: #e50914; color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; padding: 12px 28px; border-radius: 28px; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 16px rgba(229,9,20,0.4); transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+              <p style="font-size: 13px; color: #a59fb8; margin: 0 0 20px 0; max-width: 420px; line-height: 1.5;">Watch official studio trailer directly on YouTube.</p>
+              <a href="${searchUrl}" target="_blank" rel="noopener noreferrer" style="background: linear-gradient(135deg,#ffb547,#ff8a3d); color: #1a1000; font-size: 14px; font-weight: 800; text-decoration: none; padding: 12px 28px; border-radius: 28px; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 16px rgba(255,181,71,0.35); transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
                 <span>Watch on YouTube</span>
               </a>
@@ -2990,7 +2982,7 @@ class MovieshubPlayer {
             trailerWrap.innerHTML = `
               <div style="width: 100%; height: 100%; position: relative; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff;">
                 <iframe id="player-trailer-iframe" src="https://www.youtube.com/embed/${TRAILER_MAP['leo-tamil']}?autoplay=0" style="display:none;"></iframe>
-                <div style="width: 44px; height: 44px; border: 3px solid rgba(229,9,20,0.2); border-top-color: #e50914; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px;"></div>
+                <div style="width: 44px; height: 44px; border: 3px solid rgba(255,181,71,0.22); border-top-color: #ffb547; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px;"></div>
                 <div style="font-size: 15px; font-weight: 700; letter-spacing: 0.4px;">Connecting to Official HD Trailer...</div>
                 <div style="font-size: 12px; color: #888; margin-top: 6px;">Resolving verified YouTube stream</div>
               </div>
@@ -3068,7 +3060,8 @@ class MovieshubPlayer {
     const badgeEl = document.getElementById("player-badge");
     if (badgeEl) {
       badgeEl.textContent = (movie.platformBadge === "MOVIESDA" ? "MOVIESHUB" : (movie.platformBadge || "MOVIESHUB"));
-      badgeEl.style.backgroundColor = (movie.platformBadge === "MOVIESDA" ? "#E50914" : (movie.platformColor || "#E50914"));
+      badgeEl.style.backgroundColor = "#ffb547";
+      badgeEl.style.color = "#1a1000";
     }
 
     const extraEl = document.getElementById("player-extra");
