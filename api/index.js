@@ -16,6 +16,7 @@ const TMDB_KEYS = process.env.TMDB_KEYS
 // Strict SSRF Whitelist for Image Proxy
 const ALLOWED_IMAGE_HOSTS = [
   'image.tmdb.org',
+  'images.metahub.space',
   'img.youtube.com',
   'i.ytimg.com',
   'images.unsplash.com',
@@ -257,16 +258,12 @@ let cachedDashboard = null;
 const DASHBOARD_SYNC_VERSION = 2;
 const creditsCache = new Map();
 const CREDITS_TTL_MS = 24 * 60 * 60 * 1000;
-const UNRELEASED_BLOCK_KEYS = new Set(['avengersdoomsday', 'dunepartthree', 'king2026']);
+const UNRELEASED_BLOCK_KEYS = new Set([]);
 
 function isReleasedItem(item, todayStr = new Date().toISOString().slice(0, 10)) {
   if (!item) return false;
   const statusStr = String(item.status || '').trim();
   if (/^(planned|in production|post production|rumored)$/i.test(statusStr)) {
-    return false;
-  }
-  const titleNorm = String(item.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (titleNorm === 'avengersdoomsday' || titleNorm === 'dunepartthree' || (titleNorm === 'king' && Number(item.year || 2026) >= 2026)) {
     return false;
   }
   const rd = String(item.releaseDate || item.release_date || item.first_air_date || '').trim();
@@ -485,14 +482,17 @@ function fetchBuffer(url, options = {}, redirectCount = 0) {
 }
 
 async function fetchTmdbApi(endpoint, params = {}) {
-  for (const key of TMDB_KEYS) {
-    try {
-      const qs = new URLSearchParams({ ...params, api_key: key }).toString();
-      const url = `https://tmdb.imdb3.shop/3${endpoint}?${qs}`;
-      const data = await fetchJson(url, { timeout: 4000 });
-      if (data) return data;
-    } catch (e) {
-      continue;
+  const hosts = ['https://tmdb.imdb3.shop/3', 'https://api.themoviedb.org/3'];
+  for (const hostBase of hosts) {
+    for (const key of TMDB_KEYS) {
+      try {
+        const qs = new URLSearchParams({ ...params, api_key: key }).toString();
+        const url = `${hostBase}${endpoint}?${qs}`;
+        const data = await fetchJson(url, { timeout: 4500 });
+        if (data && !data.status_message) return data;
+      } catch (e) {
+        continue;
+      }
     }
   }
   return { results: [] };
@@ -1157,9 +1157,29 @@ async function syncDashboardCatalog(force = false) {
       all: []
     };
 
+    const hasVerifiedPosterUrl = (item) => {
+      if (!item || !item.poster) return false;
+      const p = String(item.poster);
+      if (/moviezda\.me|\/api\/poster|assets\/posters/i.test(p)) return false;
+      return /^https?:\/\//i.test(p);
+    };
     const seenIds = new Set();
     const addMovie = (m, arr = null) => {
       if (!m || !m.title || !isReleasedItem(m, todayStr)) return;
+      if (!hasVerifiedPosterUrl(m)) {
+        const kp = KNOWN_VERIFIED_POSTERS[normalizeLookupTitleKey(m.title)] || KNOWN_VERIFIED_POSTERS[m.title.toLowerCase().trim()];
+        if (kp && kp.poster) {
+          m.poster = kp.poster;
+          m.backdrop = kp.backdrop || kp.poster;
+        } else if (m.imdbId && /^tt\d+$/i.test(m.imdbId)) {
+          m.poster = `https://images.metahub.space/poster/medium/${m.imdbId}/img`;
+          if (!m.backdrop || /\/api\/poster/i.test(m.backdrop)) {
+            m.backdrop = `https://images.metahub.space/background/medium/${m.imdbId}/img`;
+          }
+        } else {
+          return;
+        }
+      }
       if (arr && Array.isArray(arr)) arr.push(m);
       if (!seenIds.has(m.tmdbId)) {
         seenIds.add(m.tmdbId);
@@ -1167,20 +1187,25 @@ async function syncDashboardCatalog(force = false) {
       }
     };
 
-    // Parallel multi-language discovery: fetches 2026 & 2025 for all major languages + Now Playing + Daily Trending + Weekly Trending + Shows + Anime (released only)
+    // Parallel multi-language discovery: fetches 2026 & 2025 + freshest recent releases across all major languages + Now Playing + Daily Trending + Weekly Trending + Shows + Anime (released only)
     const [
       npRes,
       dayTrRes,
       trRes,
       ta26Res,
+      ta26NewRes,
       ta25Res,
       en26Res,
+      en26NewRes,
       en25Res,
       hi26Res,
+      hi26NewRes,
       hi25Res,
       te26Res,
+      te26NewRes,
       te25Res,
       ml26Res,
+      ml26NewRes,
       ml25Res,
       tvTrendRes,
       tvPopRes,
@@ -1191,14 +1216,19 @@ async function syncDashboardCatalog(force = false) {
       fetchTmdbApi('/trending/movie/day', { page: 1 }),
       fetchTmdbApi('/trending/movie/week', { page: 1 }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'ta', primary_release_year: 2026, 'primary_release_date.lte': todayStr, sort_by: 'popularity.desc' }),
+      fetchTmdbApi('/discover/movie', { with_original_language: 'ta', 'primary_release_date.gte': '2026-09-01', 'primary_release_date.lte': todayStr, sort_by: 'primary_release_date.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'ta', primary_release_year: 2025, sort_by: 'popularity.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'en', primary_release_year: 2026, 'primary_release_date.lte': todayStr, sort_by: 'popularity.desc' }),
+      fetchTmdbApi('/discover/movie', { with_original_language: 'en', 'primary_release_date.gte': '2026-09-01', 'primary_release_date.lte': todayStr, sort_by: 'primary_release_date.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'en', primary_release_year: 2025, sort_by: 'popularity.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'hi', primary_release_year: 2026, 'primary_release_date.lte': todayStr, sort_by: 'popularity.desc' }),
+      fetchTmdbApi('/discover/movie', { with_original_language: 'hi', 'primary_release_date.gte': '2026-09-01', 'primary_release_date.lte': todayStr, sort_by: 'primary_release_date.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'hi', primary_release_year: 2025, sort_by: 'popularity.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'te', primary_release_year: 2026, 'primary_release_date.lte': todayStr, sort_by: 'popularity.desc' }),
+      fetchTmdbApi('/discover/movie', { with_original_language: 'te', 'primary_release_date.gte': '2026-09-01', 'primary_release_date.lte': todayStr, sort_by: 'primary_release_date.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'te', primary_release_year: 2025, sort_by: 'popularity.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'ml', primary_release_year: 2026, 'primary_release_date.lte': todayStr, sort_by: 'popularity.desc' }),
+      fetchTmdbApi('/discover/movie', { with_original_language: 'ml', 'primary_release_date.gte': '2026-09-01', 'primary_release_date.lte': todayStr, sort_by: 'primary_release_date.desc' }),
       fetchTmdbApi('/discover/movie', { with_original_language: 'ml', primary_release_year: 2025, sort_by: 'popularity.desc' }),
       fetchTmdbApi('/trending/tv/week', { page: 1 }),
       fetchTmdbApi('/tv/popular', { page: 1 }),
@@ -1283,17 +1313,19 @@ async function syncDashboardCatalog(force = false) {
       });
     }
 
-    // Process Tamil 2026
-    if (ta26Res.status === 'fulfilled' && ta26Res.value && ta26Res.value.results) {
-      ta26Res.value.results.map(normalizeMovie).forEach(m => {
-        m.language = 'Tamil';
-        m.languageBadge = 'Tamil';
-        const fid = getVerifiedMoviesdaFileId(m.title, m.tmdbId);
-        if (fid) m.moviesdaFileId = fid;
-        addMovie(m, updated.tamil_2026);
-        addMovie(m, updated.languages.tamil);
-      });
-    }
+    // Process Tamil 2026 (both recent releases & popularity)
+    [ta26NewRes, ta26Res].forEach(res => {
+      if (res.status === 'fulfilled' && res.value && res.value.results) {
+        res.value.results.map(normalizeMovie).forEach(m => {
+          m.language = 'Tamil';
+          m.languageBadge = 'Tamil';
+          const fid = getVerifiedMoviesdaFileId(m.title, m.tmdbId);
+          if (fid) m.moviesdaFileId = fid;
+          addMovie(m, updated.tamil_2026);
+          addMovie(m, updated.languages.tamil);
+        });
+      }
+    });
 
     // Process Tamil 2025
     if (ta25Res.status === 'fulfilled' && ta25Res.value && ta25Res.value.results) {
@@ -1412,14 +1444,16 @@ async function syncDashboardCatalog(force = false) {
                 }
               }
               if (hit && (hit.poster_path || hit.backdrop_path)) {
-                tmdbMeta = normalizeMovie(hit, apiPrefix);
+                tmdbMeta = normalizeMovie(hit);
               }
             } catch (te) {}
 
-            const knownPoster = KNOWN_VERIFIED_POSTERS[entry.cleanTitle.toLowerCase()];
+            const knownPoster = KNOWN_VERIFIED_POSTERS[normalizeLookupTitleKey(entry.cleanTitle)] || KNOWN_VERIFIED_POSTERS[entry.cleanTitle.toLowerCase()];
             const mappedTId = Number(Object.keys(MOVIESDA_TMDB_MAP).find(k => MOVIESDA_TMDB_MAP[k] === resolvedFid));
             const knownTId = findKnownTmdbId(entry.cleanTitle);
             const tId = (tmdbMeta && tmdbMeta.tmdbId) || (knownPoster && knownPoster.tmdbId) || (mappedTId > 0 ? mappedTId : null) || knownTId || null;
+            const resolvedPoster = (tmdbMeta && tmdbMeta.poster && !tmdbMeta.poster.includes('/api/poster')) ? tmdbMeta.poster : ((knownPoster && knownPoster.poster) || '');
+            const resolvedBackdrop = (tmdbMeta && tmdbMeta.backdrop && !tmdbMeta.backdrop.includes('/api/poster')) ? tmdbMeta.backdrop : ((knownPoster && knownPoster.backdrop) || resolvedPoster);
             const mItem = {
               id: (tmdbMeta && tmdbMeta.id) || (tId ? `tmdb-${tId}` : `mz-${resolvedFid}`),
               tmdbId: tId,
@@ -1435,19 +1469,21 @@ async function syncDashboardCatalog(force = false) {
               isTheatrePrint: isTheatre,
               platform: "Direct",
               platformBadge: badge,
-              platformColor: "#E50914",
+              platformColor: "#BB152C",
               mediaType: (tmdbMeta && tmdbMeta.mediaType) || (/web-series/i.test(entry.href) ? "tv" : "movie"),
-              poster: (tmdbMeta && tmdbMeta.poster) || (knownPoster && knownPoster.poster) || `/api/poster?title=${encodeURIComponent(entry.cleanTitle)}&year=2026&lang=Tamil`,
-              backdrop: (tmdbMeta && tmdbMeta.backdrop) || (knownPoster && knownPoster.backdrop) || (tmdbMeta && tmdbMeta.poster) || `/api/poster?title=${encodeURIComponent(entry.cleanTitle)}&year=2026&lang=Tamil`,
+              poster: resolvedPoster,
+              backdrop: resolvedBackdrop,
               overview: (tmdbMeta && tmdbMeta.overview) || `${entry.cleanTitle} (2026) - Latest Kollywood ${isOrig ? "Original HD" : "Theatrical"} release on Moviesda.`,
               qualities,
               moviesdaSourceUrl: entry.fullUrl,
               updatedAt: now
             };
             if (tId) liveResolvedByTmdb.set(Number(tId), liveInfo);
-            orderedResolved[idx + bIdx] = mItem;
-            addMovie(mItem, updated.tamil_2026);
-            addMovie(mItem, updated.languages.tamil);
+            if (resolvedPoster) {
+              orderedResolved[idx + bIdx] = mItem;
+              addMovie(mItem, updated.tamil_2026);
+              addMovie(mItem, updated.languages.tamil);
+            }
           } catch (innerErr) {}
         }));
       }
@@ -1458,8 +1494,8 @@ async function syncDashboardCatalog(force = false) {
       // Non-fatal
     }
 
-    // Process English 2026 & 2025
-    [en26Res, en25Res].forEach(res => {
+    // Process English 2026 (recent + popular) & 2025
+    [en26NewRes, en26Res, en25Res].forEach(res => {
       if (res.status === 'fulfilled' && res.value && res.value.results) {
         res.value.results.map(normalizeMovie).forEach(m => {
           m.language = 'English';
@@ -1469,8 +1505,8 @@ async function syncDashboardCatalog(force = false) {
       }
     });
 
-    // Process Hindi 2026 & 2025
-    [hi26Res, hi25Res].forEach(res => {
+    // Process Hindi 2026 (recent + popular) & 2025
+    [hi26NewRes, hi26Res, hi25Res].forEach(res => {
       if (res.status === 'fulfilled' && res.value && res.value.results) {
         res.value.results.map(normalizeMovie).forEach(m => {
           m.language = 'Hindi';
@@ -1480,8 +1516,8 @@ async function syncDashboardCatalog(force = false) {
       }
     });
 
-    // Process Telugu 2026 & 2025
-    [te26Res, te25Res].forEach(res => {
+    // Process Telugu 2026 (recent + popular) & 2025
+    [te26NewRes, te26Res, te25Res].forEach(res => {
       if (res.status === 'fulfilled' && res.value && res.value.results) {
         res.value.results.map(normalizeMovie).forEach(m => {
           m.language = 'Telugu';
@@ -1491,8 +1527,8 @@ async function syncDashboardCatalog(force = false) {
       }
     });
 
-    // Process Malayalam 2026 & 2025
-    [ml26Res, ml25Res].forEach(res => {
+    // Process Malayalam 2026 (recent + popular) & 2025
+    [ml26NewRes, ml26Res, ml25Res].forEach(res => {
       if (res.status === 'fulfilled' && res.value && res.value.results) {
         res.value.results.map(normalizeMovie).forEach(m => {
           m.language = 'Malayalam';
@@ -1787,40 +1823,59 @@ async function syncDashboardCatalog(force = false) {
     const excludeIds = new Set(top2026Tamil.map(m => m.tmdbId));
     updated.tamil_2026 = [...top2026Tamil, ...updated.tamil_2026.filter(m => !excludeIds.has(m.tmdbId))];
 
-    // Assemble latest_six (True freshest releases across all languages + Now Playing)
+    // Sort languages by newest releaseDate first so newly released movies always lead each language row
+    Object.keys(updated.languages).forEach(lk => {
+      if (lk === 'tamil') {
+        const pinnedIds = new Set(top2026Tamil.map(m => m.tmdbId));
+        const rest = updated.languages.tamil.filter(m => !pinnedIds.has(m.tmdbId)).sort((a, b) => {
+          const da = a.releaseDate || `${a.year || 2024}-01-01`;
+          const db = b.releaseDate || `${b.year || 2024}-01-01`;
+          return db.localeCompare(da);
+        });
+        updated.languages.tamil = [...top2026Tamil, ...rest];
+      } else {
+        updated.languages[lk] = (updated.languages[lk] || []).sort((a, b) => {
+          const da = a.releaseDate || `${a.year || 2024}-01-01`;
+          const db = b.releaseDate || `${b.year || 2024}-01-01`;
+          return db.localeCompare(da);
+        });
+      }
+    });
+
+    // Assemble latest_six (True freshest Dec 2026 releases + Moviesda38 + Now Playing; index 0 = Scene, includes OM)
+    const sortedNp2026 = [...npList, ...updated.trending]
+      .filter(m => (m.year || 0) >= 2026 && hasVerifiedPosterUrl(m))
+      .sort((a, b) => String(b.releaseDate || '').localeCompare(String(a.releaseDate || '')));
     const freshCandidates = [
       sceneMovieObj,
       omMovieObj,
+      ...sortedNp2026.slice(0, 3),
+      ...freshMoviesdaItems.filter(m => m && hasVerifiedPosterUrl(m) && m.tmdbId !== 1402181 && m.tmdbId !== 1384528).slice(0, 3),
       mookuthiAmman2Obj,
-      ...imdbDailyItems.filter(m => m && !m.isTv).slice(0, 4),
-      ...freshMoviesdaItems.filter(m => m && m.tmdbId !== 1402181 && m.tmdbId !== 1384528 && m.tmdbId !== 1327835),
-      ...npList,
+      ...imdbDailyItems.filter(m => m && !m.isTv && hasVerifiedPosterUrl(m)).slice(0, 4),
       ...updated.latest,
-      ...updated.tamil_2026.slice(1, 4),
-      ...updated.languages.english.filter(m => (m.year || 0) >= 2026).slice(0, 4),
-      ...updated.languages.hindi.filter(m => (m.year || 0) >= 2026).slice(0, 4),
-      ...updated.languages.telugu.filter(m => (m.year || 0) >= 2026).slice(0, 4),
-      ...updated.languages.malayalam.filter(m => (m.year || 0) >= 2026).slice(0, 4)
+      ...updated.tamil_2026.slice(1, 4)
     ];
 
     for (const cand of freshCandidates) {
+      if (!cand || !hasVerifiedPosterUrl(cand)) continue;
       if (!updated.latest_six.some(m => (m.tmdbId && cand.tmdbId && m.tmdbId === cand.tmdbId) || m.id === cand.id)) {
         updated.latest_six.push(cand);
         if (updated.latest_six.length >= 6) break;
       }
     }
 
-    // Ensure hero always has 10 items (fallback to trending / latest if needed)
+    // Ensure hero always has 10 items with verified backdrops/posters (latest 2026 premieres + daily trending)
     if (updated.hero.length < 10) {
-      const heroPool = [...imdbDailyItems.slice(0, 6), ...updated.trending, ...updated.latest_six, ...updated.all];
+      const heroPool = [...sortedNp2026, ...imdbDailyItems.slice(0, 6), ...updated.trending, ...updated.latest_six, ...updated.all];
       for (const hm of heroPool) {
-        if ((hm.backdrop || hm.poster) && !updated.hero.some(h => (h.tmdbId && hm.tmdbId && h.tmdbId === hm.tmdbId) || h.id === hm.id)) {
+        if (hasVerifiedPosterUrl(hm) && (hm.backdrop || hm.poster) && !updated.hero.some(h => (h.tmdbId && hm.tmdbId && h.tmdbId === hm.tmdbId) || h.id === hm.id)) {
           updated.hero.push(hm);
           if (updated.hero.length >= 10) break;
         }
       }
     }
-    updated.hero_slides = [omMovieObj, ...updated.hero.filter(h => h.tmdbId !== 1384528)].slice(0, 10);
+    updated.hero_slides = [omMovieObj, ...updated.hero.filter(h => h.tmdbId !== 1384528 && hasVerifiedPosterUrl(h))].slice(0, 10);
 
     updated.latest = updated.all.filter(m => (m.year || 0) >= 2025).sort((a, b) => {
       const da = a.releaseDate || `${a.year || 2025}-01-01`;
@@ -1862,40 +1917,62 @@ async function syncDashboardCatalog(force = false) {
     }));
 
     // Enforce verified posters & released-only filter for all movies
+    const BROKEN_TMDB_IMAGE_PATHS = [
+      '/t9Xke5724fqW3429TkW0ZqSc0HG.jpg',
+      '/etjA69vk09hmvclXbtTwqqKmPt8.jpg'
+    ];
     const sanitizeMovieImages = (m) => {
       if (!m || !m.title) return;
-      const k = m.title.toLowerCase().trim();
-      if (KNOWN_VERIFIED_POSTERS[k]) {
-        if (!m.poster || m.poster.includes("moviezda") || m.poster.includes("moviesda") || m.poster.includes("/api/poster") || m.poster.includes("pacdn") || m.poster.includes("assets/posters")) {
-          m.poster = KNOWN_VERIFIED_POSTERS[k].poster;
-          m.backdrop = KNOWN_VERIFIED_POSTERS[k].backdrop;
-          if (KNOWN_VERIFIED_POSTERS[k].tmdbId && (!m.tmdbId || m.tmdbId < 10000 || k === "angelina")) m.tmdbId = KNOWN_VERIFIED_POSTERS[k].tmdbId;
-        }
+      const kRaw = m.title.toLowerCase().trim();
+      const kNorm = normalizeLookupTitleKey(m.title);
+      const kp = KNOWN_VERIFIED_POSTERS[kRaw] || KNOWN_VERIFIED_POSTERS[kNorm];
+      const pStr = String(m.poster || '');
+      const bStr = String(m.backdrop || '');
+      const pBroken = !pStr || /moviezda\.me|moviesda|\/api\/poster|pacdn|assets\/posters/i.test(pStr) || BROKEN_TMDB_IMAGE_PATHS.some(bp => pStr.includes(bp));
+      const bBroken = !bStr || /moviezda\.me|moviesda|\/api\/poster|pacdn|assets\/posters/i.test(bStr) || BROKEN_TMDB_IMAGE_PATHS.some(bp => bStr.includes(bp));
+      if (kp) {
+        if (pBroken) m.poster = kp.poster;
+        if (bBroken) m.backdrop = kp.backdrop || kp.poster;
+        if (kp.tmdbId && (!m.tmdbId || m.tmdbId < 10000 || kNorm === "angelina")) m.tmdbId = kp.tmdbId;
+      } else if (Number(m.tmdbId) === 94997) {
+        if (pBroken) m.poster = "https://image.tmdb.org/t/p/w500/7V0Ebks0GgpKvQ7QbLAIdX5dos4.jpg";
+        if (bBroken) m.backdrop = "https://image.tmdb.org/t/p/w1280/577eXC8wFQT0eUrJcgznSiFPRmk.jpg";
+      } else if (pBroken && m.imdbId && /^tt\d+$/i.test(m.imdbId)) {
+        m.poster = `https://images.metahub.space/poster/medium/${m.imdbId}/img`;
+        if (bBroken) m.backdrop = `https://images.metahub.space/background/medium/${m.imdbId}/img`;
+      } else if (bBroken && !pBroken) {
+        m.backdrop = m.poster;
       }
       categorizeMovie(m);
     };
+    const isKeepableItem = (m) => isReleasedItem(m, todayStr) && hasVerifiedPosterUrl(m);
     updated.all.forEach(sanitizeMovieImages);
     updated.tamil_2026.forEach(sanitizeMovieImages);
     updated.tamil_2025.forEach(sanitizeMovieImages);
     updated.latest_six.forEach(sanitizeMovieImages);
+    updated.latest.forEach(sanitizeMovieImages);
+    updated.trending.forEach(sanitizeMovieImages);
     updated.hero.forEach(sanitizeMovieImages);
     updated.hero_slides.forEach(sanitizeMovieImages);
     updated.shows.forEach(sanitizeMovieImages);
     updated.anime.forEach(sanitizeMovieImages);
-
-    // Zero movie duplication & released-only guarantee across every section
-    updated.all = dedupeCatalogArray(updated.all.filter(m => isReleasedItem(m, todayStr)));
-    updated.hero = dedupeCatalogArray(updated.hero.filter(m => isReleasedItem(m, todayStr)));
-    updated.hero_slides = dedupeCatalogArray(updated.hero_slides.filter(m => isReleasedItem(m, todayStr)));
-    updated.latest_six = dedupeCatalogArray(updated.latest_six.filter(m => isReleasedItem(m, todayStr))).slice(0, 6);
-    updated.latest = dedupeCatalogArray(updated.latest.filter(m => isReleasedItem(m, todayStr)));
-    updated.trending = dedupeCatalogArray(updated.trending.filter(m => isReleasedItem(m, todayStr)));
-    updated.tamil_2026 = dedupeCatalogArray(updated.tamil_2026.filter(m => isReleasedItem(m, todayStr)));
-    updated.tamil_2025 = dedupeCatalogArray(updated.tamil_2025.filter(m => isReleasedItem(m, todayStr)));
-    updated.shows = dedupeCatalogArray(updated.shows.filter(m => isReleasedItem(m, todayStr)));
-    updated.anime = dedupeCatalogArray(updated.anime.filter(m => isReleasedItem(m, todayStr)));
     Object.keys(updated.languages).forEach(lk => {
-      updated.languages[lk] = dedupeCatalogArray((updated.languages[lk] || []).filter(m => isReleasedItem(m, todayStr)));
+      (updated.languages[lk] || []).forEach(sanitizeMovieImages);
+    });
+
+    // Zero movie duplication & released-only & verified-poster guarantee across every section
+    updated.all = dedupeCatalogArray(updated.all.filter(isKeepableItem));
+    updated.hero = dedupeCatalogArray(updated.hero.filter(isKeepableItem));
+    updated.hero_slides = dedupeCatalogArray(updated.hero_slides.filter(isKeepableItem));
+    updated.latest_six = dedupeCatalogArray(updated.latest_six.filter(isKeepableItem)).slice(0, 6);
+    updated.latest = dedupeCatalogArray(updated.latest.filter(isKeepableItem));
+    updated.trending = dedupeCatalogArray(updated.trending.filter(isKeepableItem));
+    updated.tamil_2026 = dedupeCatalogArray(updated.tamil_2026.filter(isKeepableItem));
+    updated.tamil_2025 = dedupeCatalogArray(updated.tamil_2025.filter(isKeepableItem));
+    updated.shows = dedupeCatalogArray(updated.shows.filter(isKeepableItem));
+    updated.anime = dedupeCatalogArray(updated.anime.filter(isKeepableItem));
+    Object.keys(updated.languages).forEach(lk => {
+      updated.languages[lk] = dedupeCatalogArray((updated.languages[lk] || []).filter(isKeepableItem));
     });
 
     updated.imdb_synced_at = now;
@@ -2131,31 +2208,31 @@ function generateSvgPoster(title, year = '2026', lang = 'Cinema') {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750" viewBox="0 0 500 750">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1d1929"/>
-      <stop offset="55%" stop-color="#0c0a14"/>
-      <stop offset="100%" stop-color="#08060e"/>
+      <stop offset="0%" stop-color="#231E20"/>
+      <stop offset="55%" stop-color="#161214"/>
+      <stop offset="100%" stop-color="#110D0F"/>
     </linearGradient>
     <linearGradient id="acc" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffb547"/>
-      <stop offset="100%" stop-color="#ff8a3d"/>
+      <stop offset="0%" stop-color="#BB152C"/>
+      <stop offset="100%" stop-color="#F4A261"/>
     </linearGradient>
     <radialGradient id="glow" cx="50%" cy="38%" r="48%">
-      <stop offset="0%" stop-color="#ffb547" stop-opacity="0.22"/>
-      <stop offset="65%" stop-color="#8b6cff" stop-opacity="0.1"/>
-      <stop offset="100%" stop-color="#0c0a14" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#BB152C" stop-opacity="0.28"/>
+      <stop offset="65%" stop-color="#F4A261" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#110D0F" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="100%" height="100%" fill="url(#bg)"/>
   <rect width="100%" height="100%" fill="url(#glow)"/>
   <rect x="0" y="0" width="8" height="750" fill="url(#acc)"/>
-  <path d="M250 220 L268 278 L326 296 L268 314 L250 372 L232 314 L174 296 L232 278 Z" fill="url(#acc)" opacity="0.92"/>
-  <circle cx="315" cy="355" r="14" fill="#8b6cff" opacity="0.9"/>
-  <rect x="36" y="516" width="110" height="26" rx="13" fill="url(#acc)"/>
-  <text x="91" y="533" font-family="Sora, Inter, -apple-system, sans-serif" font-size="11" font-weight="800" fill="#1a1000" text-anchor="middle" letter-spacing="0.8">MOVIESHUB</text>
-  <text x="36" y="582" font-family="Sora, Inter, -apple-system, sans-serif" font-size="28" font-weight="800" fill="#f6f3ff">${safeTitle}</text>
-  <text x="36" y="618" font-family="Inter, -apple-system, sans-serif" font-size="15" font-weight="600" fill="#a59fb8">${safeLang} • ${year} • 4K ULTRA HD</text>
-  <text x="36" y="648" font-family="Inter, -apple-system, sans-serif" font-size="13" fill="#2dd4bf" font-weight="700">★ FEATURED • DOLBY ATMOS 5.1</text>
-  <text x="36" y="704" font-family="Inter, -apple-system, sans-serif" font-size="12" fill="#ffb547" font-weight="600">Created by Prem</text>
+  <circle cx="250" cy="296" r="56" fill="#BB152C" opacity="0.22"/>
+  <path d="M236 270 L282 296 L236 322 Z" fill="#F4A261" opacity="0.95"/>
+  <rect x="36" y="516" width="110" height="26" rx="13" fill="#BB152C"/>
+  <text x="91" y="533" font-family="Syne, DM Sans, -apple-system, sans-serif" font-size="11" font-weight="800" fill="#FFFFFF" text-anchor="middle" letter-spacing="0.8">MOVIESHUB</text>
+  <text x="36" y="582" font-family="Syne, -apple-system, sans-serif" font-size="28" font-weight="800" fill="#EAE0E3">${safeTitle}</text>
+  <text x="36" y="618" font-family="DM Sans, -apple-system, sans-serif" font-size="15" font-weight="600" fill="#D4C2C1">${safeLang} • ${year} • 4K ULTRA HD</text>
+  <text x="36" y="648" font-family="DM Sans, -apple-system, sans-serif" font-size="13" fill="#6FD8CC" font-weight="700">★ FEATURED • DOLBY ATMOS 5.1</text>
+  <text x="36" y="704" font-family="DM Sans, -apple-system, sans-serif" font-size="12" fill="#F4A261" font-weight="600">Created by Prem</text>
 </svg>`;
 }
 
@@ -2543,7 +2620,12 @@ const KNOWN_VERIFIED_POSTERS = {
   "scene": { poster: "https://image.tmdb.org/t/p/w500/kfc4w3OX8QsFm8f9MPUdmGheNl3.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/zYiUafcGC7JqK01GYbkimBYNaUR.jpg", tmdbId: 1402181 },
   "jailer 2": { poster: "https://image.tmdb.org/t/p/w500/upwdEyhhYZ7pT2hD535fr2MGfpx.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/m0ks2o59mOAz6WdCybJ5FAUNTOU.jpg", tmdbId: 1234139 },
   "mookuthi amman 2": { poster: "https://image.tmdb.org/t/p/w500/dNNzsstJeQxnESyH0hZcLGblLMz.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/mxrT9YpOPuLq2PpSehAuCGCqu8r.jpg", tmdbId: 1327835 },
-  "madha gaja raja": { poster: "https://image.tmdb.org/t/p/w500/hrOnr0eIdBI2Zpeh4EMLmWe58XA.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/53lN3qoCbrYcfhKdSKf5POpJYEN.jpg", tmdbId: 280951 }
+  "madha gaja raja": { poster: "https://image.tmdb.org/t/p/w500/hrOnr0eIdBI2Zpeh4EMLmWe58XA.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/53lN3qoCbrYcfhKdSKf5POpJYEN.jpg", tmdbId: 280951 },
+  "house of the dragon": { poster: "https://image.tmdb.org/t/p/w500/7V0Ebks0GgpKvQ7QbLAIdX5dos4.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/577eXC8wFQT0eUrJcgznSiFPRmk.jpg", tmdbId: 94997 },
+  "avengers: doomsday": { poster: "https://image.tmdb.org/t/p/w500/jzPwsojjFStf5lR5Nm07w2hH56G.jpg", backdrop: "https://image.tmdb.org/t/p/w500/jzPwsojjFStf5lR5Nm07w2hH56G.jpg", tmdbId: 1003596 },
+  "avengers doomsday": { poster: "https://image.tmdb.org/t/p/w500/jzPwsojjFStf5lR5Nm07w2hH56G.jpg", backdrop: "https://image.tmdb.org/t/p/w500/jzPwsojjFStf5lR5Nm07w2hH56G.jpg", tmdbId: 1003596 },
+  "dune: part three": { poster: "https://image.tmdb.org/t/p/w500/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg", backdrop: "https://image.tmdb.org/t/p/w500/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg", tmdbId: 1170608 },
+  "dune part three": { poster: "https://image.tmdb.org/t/p/w500/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg", backdrop: "https://image.tmdb.org/t/p/w500/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg", tmdbId: 1170608 }
 };
 
 const MOVIESDA_VERIFIED_MAP = {
@@ -2710,6 +2792,10 @@ const MOVIESDA_FILE_TO_TMDB_SET = (() => {
 
 const DEFAULT_MOVIESDA_DOMAINS = [
   process.env.MOVIESDA_BASE_URL,
+  "https://www.moviesda38.com",
+  "https://moviesda38.com",
+  "https://www.moviesda37.com",
+  "https://moviesda37.com",
   "https://moviesda36.com",
   "https://moviezda.co",
   "https://moviezda.me",
@@ -2744,7 +2830,7 @@ async function getActiveMoviesdaDomain() {
   let candidates = [...DEFAULT_MOVIESDA_DOMAINS];
   if (process.env.SERVERS_CONFIG_URL) {
     try {
-      const cfg = await fetchJson(process.env.SERVERS_CONFIG_URL, { timeout: 3000 });
+      const cfg = await fetchJson(process.env.SERVERS_CONFIG_URL, { timeout: 2500 });
       if (cfg && cfg.moviesda) {
         candidates = [cfg.moviesda, ...candidates];
       }
@@ -2755,7 +2841,7 @@ async function getActiveMoviesdaDomain() {
     try {
       const { buffer, statusCode, finalUrl } = await fetchBuffer(domain, {
         headers: { "User-Agent": "Mozilla/5.0" },
-        timeout: 4000
+        timeout: 2500
       });
       if (statusCode && statusCode < 400) {
         const htmlSample = buffer ? buffer.toString("utf8", 0, 1500) : "";
@@ -2770,7 +2856,7 @@ async function getActiveMoviesdaDomain() {
       continue;
     }
   }
-  return candidates[0] || "https://www.moviesda.pet";
+  return candidates[0] || "https://www.moviesda38.com";
 }
 
 /**
@@ -3512,7 +3598,7 @@ module.exports = async (req, res) => {
         let syncRaceTimer = null;
         await Promise.race([
           syncDashboardCatalog(true),
-          new Promise(resolve => { syncRaceTimer = setTimeout(resolve, 6500); })
+          new Promise(resolve => { syncRaceTimer = setTimeout(resolve, 12000); })
         ]);
         if (syncRaceTimer) clearTimeout(syncRaceTimer);
       } else {

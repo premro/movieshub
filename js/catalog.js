@@ -151,6 +151,60 @@ const MOVIE_CATALOG = [
     trendingRank: 1
   },
   {
+    id: "avengers-doomsday-2026",
+    tmdbId: 1003596,
+    mediaType: "movie",
+    title: "Avengers: Doomsday",
+    nativeTitle: "Avengers: Doomsday",
+    language: "English",
+    year: 2026,
+    releaseDate: "2026-12-16",
+    match: "98%",
+    rating: 7.4,
+    maturity: "U/A 13+",
+    duration: "2h 48m",
+    genres: ["Action", "Adventure", "Sci-Fi"],
+    qualities: ["4K DOLBY VISION", "1080p HD"],
+    platform: "Direct",
+    platformColor: "#BB152C",
+    platformBadge: "4K DOLBY VISION",
+    poster: "https://image.tmdb.org/t/p/w500/jzPwsojjFStf5lR5Nm07w2hH56G.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/tXNt66khUBZcusc22INKCeGRr4l.jpg",
+    videoUrl: "assets/sample.mp4",
+    cast: ["Robert Downey Jr.", "Chris Hemsworth", "Pedro Pascal", "Vanessa Kirby"],
+    director: "Anthony Russo, Joe Russo",
+    overview: "Doctor Doom steps out of the shadows as Earth's Mightiest Heroes and the multiverse's fractured alliances collide in a battle for survival.",
+    isTrending: true,
+    trendingRank: 1
+  },
+  {
+    id: "dune-part-three-2026",
+    tmdbId: 1170608,
+    mediaType: "movie",
+    title: "Dune: Part Three",
+    nativeTitle: "Dune: Part Three",
+    language: "English",
+    year: 2026,
+    releaseDate: "2026-12-15",
+    match: "98%",
+    rating: 7.8,
+    maturity: "U/A 16+",
+    duration: "2h 44m",
+    genres: ["Sci-Fi", "Adventure", "Drama"],
+    qualities: ["4K DOLBY VISION", "1080p HD"],
+    platform: "Direct",
+    platformColor: "#BB152C",
+    platformBadge: "4K DOLBY VISION",
+    poster: "https://image.tmdb.org/t/p/w500/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/Ab0xvjvnZIbqKUItfX08jf1qH17.jpg",
+    videoUrl: "assets/sample.mp4",
+    cast: ["Timothée Chalamet", "Zendaya", "Florence Pugh", "Jason Momoa"],
+    director: "Denis Villeneuve",
+    overview: "Twelve years after ascending the Golden Lion Throne, Paul Muad'Dib Atreides confronts the devastating consequences of his holy war across the Imperium.",
+    isTrending: true,
+    trendingRank: 2
+  },
+  {
     id: "ramayana-tamil-2026",
     tmdbId: 656908,
     mediaType: "movie",
@@ -165,11 +219,11 @@ const MOVIE_CATALOG = [
     genres: ["Action", "Fantasy", "Drama"],
     qualities: ["1080p HD", "720p HD", "Theatre Print"],
     platform: "Direct",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "MOVIESDA 2026",
     moviesdaFileId: "103234",
-    poster: "https://moviezda.me/uploads/shots/103235-ramayana-2026-hq-predvd-720p-hd.jpg",
-    backdrop: "https://moviezda.me/uploads/shots/103235-ramayana-2026-hq-predvd-720p-hd.jpg",
+    poster: "https://image.tmdb.org/t/p/w500/vBQ7wks68OhJKlb3RnXSl2yXBXK.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/prbMZ3DPf8taS6JYQd6igPnm2mA.jpg",
     videoUrl: "assets/sample.mp4",
     cast: ["Ranbir Kapoor", "Sai Pallavi", "Yash"],
     director: "Nitesh Tiwari",
@@ -192,11 +246,11 @@ const MOVIE_CATALOG = [
     genres: ["Comedy", "Drama", "Musical"],
     qualities: ["1080p HD", "720p HD", "Theatre Print"],
     platform: "Direct",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "MOVIESDA 2026",
     moviesdaFileId: "103225",
-    poster: "https://moviezda.me/uploads/shots/103225-meesaya-murukku-2-2026-hq-predvd-720p-hd.jpg",
-    backdrop: "https://moviezda.me/uploads/shots/103225-meesaya-murukku-2-2026-hq-predvd-720p-hd.jpg",
+    poster: "https://image.tmdb.org/t/p/w500/r86ozGJdc85H0rWLnqhEBOqajsq.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/8iG6naruSFn4CuSWB01F0JuImCc.jpg",
     videoUrl: "assets/sample.mp4",
     cast: ["Hiphop Tamizha Aadhi", "Aathmika"],
     director: "Hiphop Tamizha",
@@ -219,11 +273,11 @@ const MOVIE_CATALOG = [
     genres: ["Thriller", "Action"],
     qualities: ["1080p HD", "720p HD", "Theatre Print"],
     platform: "Direct",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "MOVIESDA 2026",
     moviesdaFileId: "103243",
-    poster: "https://moviezda.me/uploads/shots/103243-im-game-2026-original-720p-hd.jpg",
-    backdrop: "https://moviezda.me/uploads/shots/103243-im-game-2026-original-720p-hd.jpg",
+    poster: "https://image.tmdb.org/t/p/w500/pHek88ShMFFkueZ6GsrfsN0sc2L.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/qBq5WnciKVDc9gaVyP7pKKNeveY.jpg",
     videoUrl: "assets/sample.mp4",
     cast: ["Actor", "Cast"],
     director: "Director",
@@ -246,11 +300,11 @@ const MOVIE_CATALOG = [
     genres: ["Action", "Martial Arts"],
     qualities: ["1080p HD", "720p HD"],
     platform: "Direct",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "MOVIESDA 2026",
     moviesdaFileId: "103308",
-    poster: "https://moviezda.me/uploads/shots/103308-the-grandmaster-2026-tamil-dubbed-original-720p-hd.jpg",
-    backdrop: "https://moviezda.me/uploads/shots/103308-the-grandmaster-2026-tamil-dubbed-original-720p-hd.jpg",
+    poster: "https://image.tmdb.org/t/p/w500/nNIs1H0l9R806SDjctrqrfa7a9w.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/7jkY32fe9P7uzYTzw73blp7eg01.jpg",
     videoUrl: "assets/sample.mp4",
     cast: ["Tony Leung", "Zhang Ziyi"],
     director: "Wong Kar-wai",
@@ -272,11 +326,11 @@ const MOVIE_CATALOG = [
     genres: ["Romance", "Drama"],
     qualities: ["1080p HD", "720p HD"],
     platform: "Direct",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "MOVIESDA 2026",
     moviesdaFileId: "103286",
-    poster: "https://moviezda.me/uploads/shots/103286-nooru-kodi-vaanavil-2026-original-720p-hd.jpg",
-    backdrop: "https://moviezda.me/uploads/shots/103286-nooru-kodi-vaanavil-2026-original-720p-hd.jpg",
+    poster: "https://image.tmdb.org/t/p/w500/gSJodOp12s5qFU3pO9Cz1sjQSYZ.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/oiFiQY14r8mcqCfNmnaPLBzdbnJ.jpg",
     videoUrl: "assets/sample.mp4",
     cast: ["Harish Kalyan", "Siddhi Idnani"],
     director: "Sasi",
@@ -298,11 +352,11 @@ const MOVIE_CATALOG = [
     genres: ["Youth", "Action", "Comedy"],
     qualities: ["1080p HD", "720p HD"],
     platform: "Direct",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "MOVIESDA 2026",
     moviesdaFileId: "103309",
-    poster: "https://moviezda.me/uploads/shots/103309-7-star-boys-2026-tamil-dubbed-original-720p-hd.jpg",
-    backdrop: "https://moviezda.me/uploads/shots/103309-7-star-boys-2026-tamil-dubbed-original-720p-hd.jpg",
+    poster: "https://image.tmdb.org/t/p/w500/8Zgs2vSzItEXpBtrpmyxB5M4YUJ.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/pF33Py5zpWnCjp4ahmhgsofpLhZ.jpg",
     videoUrl: "assets/sample.mp4",
     cast: ["Actors"],
     director: "Director",
@@ -311,7 +365,7 @@ const MOVIE_CATALOG = [
   },
   {
     id: "angelina-tamil-2026",
-    tmdbId: 1338751,
+    tmdbId: 602437,
     mediaType: "movie",
     title: "Angelina",
     nativeTitle: "ஏஞ்சலினா",
@@ -324,11 +378,11 @@ const MOVIE_CATALOG = [
     genres: ["Thriller", "Mystery"],
     qualities: ["1080p HD", "720p HD"],
     platform: "Direct",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "MOVIESDA 2026",
     moviesdaFileId: "103262",
-    poster: "https://moviezda.me/uploads/shots/103262-angelina-2026-original-720p-hd.jpg",
-    backdrop: "https://moviezda.me/uploads/shots/103262-angelina-2026-original-720p-hd.jpg",
+    poster: "https://image.tmdb.org/t/p/w500/eEluGkC5pWjIzBxriZFSA5VYYWn.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/eEluGkC5pWjIzBxriZFSA5VYYWn.jpg",
     videoUrl: "assets/sample.mp4",
     cast: ["Lead Cast"],
     director: "Director",
@@ -350,11 +404,11 @@ const MOVIE_CATALOG = [
     genres: ["Comedy", "Family"],
     qualities: ["1080p HD", "720p HD"],
     platform: "Direct",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "MOVIESDA 2026",
     moviesdaFileId: "103254",
-    poster: "https://moviezda.me/uploads/shots/103254-all-pass-2026-original-720p-hd.jpg",
-    backdrop: "https://moviezda.me/uploads/shots/103254-all-pass-2026-original-720p-hd.jpg",
+    poster: "https://image.tmdb.org/t/p/w500/sQiLftJQCZPjZuzpn8Xzb5I6tlW.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/tKRDOQrGawdeVws7GT3kiJDsl63.jpg",
     videoUrl: "assets/sample.mp4",
     cast: ["Comedy Cast"],
     director: "Director",
@@ -376,7 +430,7 @@ const MOVIE_CATALOG = [
     genres: ["Drama", "Action", "Comedy"],
     qualities: ["4K", "1080p"],
     platform: "Direct",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "MOVIESDA 2026",
     poster: "https://image.tmdb.org/t/p/w500/7wHBYs8HHmTGe4nXLpMEAoDSK2o.jpg",
     backdrop: "https://image.tmdb.org/t/p/w1280/5sBnZMT1aJ6cBvehKOzOOLdI6bz.jpg",
@@ -403,7 +457,7 @@ const MOVIE_CATALOG = [
     genres: ["Action", "Crime", "Thriller"],
     qualities: ["4K", "1080p"],
     platform: "Direct",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "MOVIESDA 2026",
     poster: "https://image.tmdb.org/t/p/w500/upwdEyhhYZ7pT2hD535fr2MGfpx.jpg",
     backdrop: "https://image.tmdb.org/t/p/w1280/m0ks2o59mOAz6WdCybJ5FAUNTOU.jpg",
@@ -429,10 +483,10 @@ const MOVIE_CATALOG = [
     genres: ["Comedy", "Thriller"],
     qualities: ["4K", "1080p"],
     platform: "Moviesda",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "MOVIESDA 2026",
-    poster: "https://moviezda.me/uploads/shots/103140-moviesdamobi-cold-call-2026-original-720p-hd.jpg",
-    backdrop: "https://moviezda.me/uploads/shots/103140-moviesdamobi-cold-call-2026-original-720p-hd.jpg",
+    poster: "https://image.tmdb.org/t/p/w500/nARglbGFgqIwxxlsIZUrJCQI4lp.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/3jl6rEDFk45qCw2gxNiqeo0rZwM.jpg",
     videoUrl: "assets/sample.mp4",
     cast: ["Krishna Vijay", "Keerthana Pulki"],
     director: "Director",
@@ -456,7 +510,7 @@ const MOVIE_CATALOG = [
     genres: ["Crime", "Thriller"],
     qualities: ["4K", "1080p"],
     platform: "Direct",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "MOVIESDA 2026",
     poster: "https://image.tmdb.org/t/p/w500/xFr0Q7j2JmOwBJnvImIgTAWBk4U.jpg",
     backdrop: "https://image.tmdb.org/t/p/w1280/4ercU8wa7OAexszQG3SSNuyB8fy.jpg",
@@ -482,10 +536,10 @@ const MOVIE_CATALOG = [
     genres: ["Drama", "Action"],
     qualities: ["4K", "1080p"],
     platform: "Moviesda",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "MOVIESDA 2026",
-    poster: "https://moviezda.me/uploads/shots/103147-moviesdamobi-anakapalli-2026-original-720p-hd.jpg",
-    backdrop: "https://moviezda.me/uploads/shots/103147-moviesdamobi-anakapalli-2026-original-720p-hd.jpg",
+    poster: "https://image.tmdb.org/t/p/w500/gwyOrA2t78PT5xrayNRvqZisTpZ.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/tQEWJC6Mnjlltjwgpv8s0BgPOdF.jpg",
     videoUrl: "assets/sample.mp4",
     cast: ["Tamil Lead", "Ensemble"],
     director: "Director",
@@ -874,10 +928,10 @@ const MOVIE_CATALOG = [
     quality: "4K UHD • Dolby Atmos",
     genres: ["Action", "Adventure", "Drama", "Fantasy"],
     platform: "JioCinema",
-    platformColor: "#E50914",
+    platformColor: "#BB152C",
     platformBadge: "HOTSTAR / JIO",
-    poster: "https://image.tmdb.org/t/p/w500/t9Xke5724fqW3429TkW0ZqSc0HG.jpg",
-    backdrop: "https://image.tmdb.org/t/p/original/etjA69vk09hmvclXbtTwqqKmPt8.jpg",
+    poster: "https://image.tmdb.org/t/p/w500/7V0Ebks0GgpKvQ7QbLAIdX5dos4.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/577eXC8wFQT0eUrJcgznSiFPRmk.jpg",
     videoUrl: "assets/sample.mp4",
     trailer: "https://www.youtube.com/embed/DotnJ7tTA34",
     cast: ["Matt Smith", "Emma D'Arcy", "Olivia Cooke", "Rhys Ifans"],
@@ -1298,25 +1352,25 @@ const GENRES = ["All", "Action", "Adventure", "Biography", "Comedy", "Crime", "D
 /**
  * Generate a dynamic cinema SVG fallback if ever needed
  */
-function getPlaceholderPoster(title, genre = "Cinema", color = "#ffb547") {
+function getPlaceholderPoster(title, genre = "Cinema", color = "#F4A261") {
   const safeTitle = (title || "Movieshub").replace(/[<>&"']/g, "");
   const safeGenre = (genre || "HD").replace(/[<>&"']/g, "");
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="500" height="750" viewBox="0 0 500 750">
       <defs>
         <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#1d1929"/>
-          <stop offset="55%" stop-color="#0c0a14"/>
-          <stop offset="100%" stop-color="#08060e"/>
+          <stop offset="0%" stop-color="#231E20"/>
+          <stop offset="55%" stop-color="#161214"/>
+          <stop offset="100%" stop-color="#110D0F"/>
         </linearGradient>
       </defs>
       <rect width="500" height="750" fill="url(#grad)"/>
-      <rect x="20" y="20" width="460" height="710" fill="none" stroke="${color}" stroke-opacity="0.32" stroke-width="2" rx="16"/>
-      <circle cx="250" cy="300" r="64" fill="${color}" fill-opacity="0.16"/>
+      <rect x="20" y="20" width="460" height="710" fill="none" stroke="#422A29" stroke-width="2" rx="16"/>
+      <circle cx="250" cy="300" r="64" fill="#BB152C" fill-opacity="0.22" stroke="${color}" stroke-opacity="0.55" stroke-width="2"/>
       <polygon points="238,276 274,300 238,324" fill="${color}"/>
-      <text x="250" y="440" font-family="Sora, Inter, -apple-system, sans-serif" font-size="28" font-weight="800" fill="#f6f3ff" text-anchor="middle">${safeTitle}</text>
-      <text x="250" y="480" font-family="Inter, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#a59fb8" text-anchor="middle">${safeGenre} • 4K ULTRA HD</text>
-      <text x="250" y="660" font-family="Inter, -apple-system, sans-serif" font-size="13" font-weight="700" fill="${color}" text-anchor="middle" letter-spacing="2">CREATED BY PREM</text>
+      <text x="250" y="440" font-family="Syne, DM Sans, -apple-system, sans-serif" font-size="28" font-weight="800" fill="#EAE0E3" text-anchor="middle">${safeTitle}</text>
+      <text x="250" y="480" font-family="DM Sans, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#D4C2C1" text-anchor="middle">${safeGenre} • 4K ULTRA HD</text>
+      <text x="250" y="660" font-family="DM Sans, -apple-system, sans-serif" font-size="13" font-weight="700" fill="${color}" text-anchor="middle" letter-spacing="2">CREATED BY PREM</text>
     </svg>
   `.trim();
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;

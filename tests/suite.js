@@ -766,21 +766,22 @@ assert(curApi.includes("/stream/netmirror/embed") && curFunc.includes("/stream/n
   }
   assert(!serverPyCode.includes("671039") && !serverPyCode.includes("1011985") && !serverPyCode.includes("padded_key in padded"), "server.py KNOWN_TMDB_MAP and find_known_tmdb_id fixed without substring hijacking");
 
-  // 32. Testing Lumen Redesign, Prem Credit, Live Cast Details, Keyboard Shortcuts & Released-Only Posters
-  console.log("\n32. Testing Lumen Redesign, Cast Details, Keyboard Shortcuts (< / > / F) & Released-Only Posters...");
-  const lumenIndexHtml = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
-  const lumenCssText = fs.readFileSync(path.join(__dirname, "../css/styles.css"), "utf8");
-  const lumenFaviconSvg = fs.readFileSync(path.join(__dirname, "../favicon.svg"), "utf8");
+  // 32. Testing Velvet Cinema Redesign, Prem Credit, Live Cast Details, Keyboard Shortcuts & Released-Only Posters
+  console.log("\n32. Testing Velvet Cinema Redesign, Cast Details, Keyboard Shortcuts (< / > / F) & Released-Only Posters...");
+  const velvetIndexHtml = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  const velvetCssText = fs.readFileSync(path.join(__dirname, "../css/styles.css"), "utf8");
+  const velvetFaviconSvg = fs.readFileSync(path.join(__dirname, "../favicon.svg"), "utf8");
+  const todayIso = new Date().toISOString().slice(0, 10);
 
-  // Lumen Logo, Fonts & Created by Prem Credit
-  assert(lumenIndexHtml.includes("Sora") && lumenIndexHtml.includes("Inter") && lumenIndexHtml.includes("viewport-fit=cover"), "index.html loads Sora + Inter fonts with viewport-fit=cover");
-  assert(lumenIndexHtml.includes("mhLumenG") && lumenIndexHtml.includes("Created by <strong>Prem</strong>") && lumenIndexHtml.includes("lumen-avatar-pill"), "index.html displays Lumen SVG mark and Created by Prem credit");
-  assert(lumenFaviconSvg.includes("#ffb547") && lumenFaviconSvg.includes("#ff8a3d") && lumenFaviconSvg.includes("#8b6cff"), "favicon.svg uses the Lumen prism-star palette");
-  assert(lumenCssText.includes("--bg-void: #0c0a14") && lumenCssText.includes("--gold: #ffb547") && lumenCssText.includes("--violet: #8b6cff") && lumenCssText.includes("--teal: #2dd4bf"), "css/styles.css defines Lumen Obsidian & Gold design tokens");
-  assert(lumenCssText.includes("1680px") && lumenCssText.includes("1120px") && lumenCssText.includes("600px"), "css/styles.css includes autofit breakpoints for mobile, laptop, and desktop");
+  // Velvet Cinema Logo, Fonts & Created by Prem Credit
+  assert(velvetIndexHtml.includes("Syne") && velvetIndexHtml.includes("DM Sans") && velvetIndexHtml.includes("viewport-fit=cover"), "index.html loads Syne + DM Sans fonts with viewport-fit=cover");
+  assert(velvetIndexHtml.includes("mhVelvetMark") && velvetIndexHtml.includes("Created by <strong>Prem</strong>") && velvetIndexHtml.includes("velvet-avatar-pill"), "index.html displays Velvet SVG mark and Created by Prem credit");
+  assert(velvetFaviconSvg.includes("#BB152C") && velvetFaviconSvg.includes("#F4A261"), "favicon.svg uses the Velvet Cinema crimson & gold palette");
+  assert(velvetCssText.includes("--bg-void: #161214") && velvetCssText.includes("--primary: #BB152C") && velvetCssText.includes("--gold: #F4A261") && velvetCssText.includes("--teal: #6FD8CC"), "css/styles.css defines Velvet Cinema Obsidian, Crimson & Gold design tokens");
+  assert(velvetCssText.includes("1680px") && velvetCssText.includes("1120px") && velvetCssText.includes("600px"), "css/styles.css includes autofit breakpoints for mobile, laptop, and desktop");
 
   // Unwanted Features & Legacy Floating Popups Removed
-  assert(!lumenIndexHtml.includes("cine-header-browse") && !lumenIndexHtml.includes("cine-header-apps"), "index.html removed unwanted cine-header-browse and cine-header-apps buttons");
+  assert(!velvetIndexHtml.includes("cine-header-browse") && !velvetIndexHtml.includes("cine-header-apps"), "index.html removed unwanted cine-header-browse and cine-header-apps buttons");
   assert(!curAppText.includes("cine-header-browse") && !curAppText.includes("cine-header-apps") && !curAppText.includes("wcx-section-banner"), "app.js removed unwanted browse/apps handlers and promo section banners");
   assert(!curPlayer.includes("wcxSourceFabBtn") && !curPlayer.includes("wcxSourceMenu"), "player.js removed legacy floating source FAB & popup menu");
 
@@ -789,7 +790,7 @@ assert(curApi.includes("/stream/netmirror/embed") && curFunc.includes("/stream/n
   assert(curApi.includes("'/api/credits'") && curFunc.includes("'/api/credits'"), "/api/credits route is synced across api/index.js and functions/movieshub_api/index.js");
   assert(curAppText.includes("fetchMovieCredits") && curAppText.includes("hero-cast-row") && curAppText.includes("modal-cast-grid"), "app.js renders starring cast on hero and cast grid in detail modal");
   assert(curPlayer.includes("playerCastBtn") && curPlayer.includes("playerCastPanel") && curPlayer.includes("player-server-right"), "player.js aligns playerCastBtn in server bar and renders collapsible playerCastPanel");
-  assert(lumenCssText.includes(".hero-cast-row") && lumenCssText.includes(".cast-grid") && lumenCssText.includes(".player-cast-panel") && lumenCssText.includes(".player-server-pills"), "css/styles.css styles cast grids and aligned server bar controls");
+  assert(velvetCssText.includes(".hero-cast-row") && velvetCssText.includes(".cast-grid") && velvetCssText.includes(".player-cast-panel") && velvetCssText.includes(".player-server-pills"), "css/styles.css styles cast grids and aligned server bar controls");
 
   let creditsBadStatus = 0;
   await testHandler({ url: "/api/credits", headers: { host: "localhost" } }, {
@@ -806,14 +807,14 @@ assert(curApi.includes("/stream/netmirror/embed") && curFunc.includes("/stream/n
   assert(curApi.includes("player:forward10") && curApi.includes("player:rewind10") && curFunc.includes("player:forward10"), "Backend /stream/* embed proxy scripts bridge < and > 10s seek shortcuts");
 
   // Released-Only Enforcement & Verified TMDB Posters
-  assert(apiMod.isReleasedItem({ title: "Future Film", releaseDate: "2099-01-01", year: 2099 }, "2026-12-03") === false, "isReleasedItem rejects future releaseDate (2099-01-01)");
-  assert(apiMod.isReleasedItem({ title: "Upcoming Film", status: "In Production", releaseDate: "2026-01-01" }, "2026-12-03") === false, "isReleasedItem rejects In Production titles");
-  assert(apiMod.isReleasedItem({ title: "Released Film", status: "Released", releaseDate: "2024-08-15", year: 2024 }, "2026-12-03") === true, "isReleasedItem accepts released titles");
+  assert(apiMod.isReleasedItem({ title: "Future Film", releaseDate: "2099-01-01", year: 2099 }, todayIso) === false, "isReleasedItem rejects future releaseDate (2099-01-01)");
+  assert(apiMod.isReleasedItem({ title: "Upcoming Film", status: "In Production", releaseDate: "2026-01-01" }, todayIso) === false, "isReleasedItem rejects In Production titles");
+  assert(apiMod.isReleasedItem({ title: "Released Film", status: "Released", releaseDate: "2024-08-15", year: 2024 }, todayIso) === true, "isReleasedItem accepts released titles");
   assert(curAppText.includes("isReleasedTitle") && curAppText.includes("primary_release_date.lte"), "app.js enforces isReleasedTitle and TMDB primary_release_date.lte filtering");
 
   const catalogBadPosters = global.MOVIE_CATALOG.filter(m => !m.poster || /moviezda\.me|\/api\/poster|assets\/posters/i.test(m.poster));
   assert(catalogBadPosters.length === 0, `MOVIE_CATALOG has 0 unverified/broken posters (found ${catalogBadPosters.length})`);
-  const catalogUnreleased = global.MOVIE_CATALOG.filter(m => m.releaseDate && m.releaseDate > "2026-12-03");
+  const catalogUnreleased = global.MOVIE_CATALOG.filter(m => m.releaseDate && m.releaseDate > todayIso);
   assert(catalogUnreleased.length === 0, `MOVIE_CATALOG contains 0 unreleased titles (found ${catalogUnreleased.length})`);
 
   for (const relCache of ["../dashboard_cache.json", "../api/dashboard_cache.json", "../functions/movieshub_api/dashboard_cache.json"]) {
@@ -826,7 +827,7 @@ assert(curApi.includes("/stream/netmirror/embed") && curFunc.includes("/stream/n
           if (!item || typeof item !== "object") continue;
           const p = String(item.poster || "");
           if (p && /moviezda\.me|\/api\/poster|assets\/posters/i.test(p)) badPosterCnt++;
-          if (item.releaseDate && String(item.releaseDate) > "2026-12-03") unreleasedCnt++;
+          if (item.releaseDate && String(item.releaseDate) > todayIso) unreleasedCnt++;
         }
       }
     }
@@ -838,10 +839,10 @@ assert(curApi.includes("/stream/netmirror/embed") && curFunc.includes("/stream/n
   // 33. Testing Cinelite Cast Modal, Hero Cast Chips, /api/hls CORS Proxy & Verified Live TV Logos/Streams
   console.log("\n33. Testing Cinelite Cast Modal, Hero Cast Chips, /api/hls Proxy & Live TV Logos/Streams...");
   assert(
-    lumenCssText.includes(".hero-cast-chip .cast-avatar-fallback") &&
-    lumenCssText.includes("aspect-ratio: 1 / 1") &&
-    lumenCssText.includes(".modal-nav-tabs") &&
-    lumenCssText.includes(".modal-similar-section"),
+    velvetCssText.includes(".hero-cast-chip .cast-avatar-fallback") &&
+    velvetCssText.includes("aspect-ratio: 1 / 1") &&
+    velvetCssText.includes(".modal-nav-tabs") &&
+    velvetCssText.includes(".modal-similar-section"),
     "css/styles.css enforces circular 1:1 hero cast chips, Cinelite modal tabs, and similar section"
   );
   assert(
@@ -852,7 +853,7 @@ assert(curApi.includes("/stream/netmirror/embed") && curFunc.includes("/stream/n
     "app.js implements Cinelite About/Cast/More like this modal tabs and horizontal cast scroll arrows"
   );
   assert(
-    lumenCssText.includes(".livetv-channel-logo.livetv-channel-logo--badge"),
+    velvetCssText.includes(".livetv-channel-logo.livetv-channel-logo--badge"),
     "css/styles.css defines monogram badge styles for Live TV channels"
   );
 
